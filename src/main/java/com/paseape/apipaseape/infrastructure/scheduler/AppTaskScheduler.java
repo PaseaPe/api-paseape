@@ -1,6 +1,7 @@
 package com.paseape.apipaseape.infrastructure.scheduler;
 
 import com.paseape.apipaseape.application.service.HeartbeatApplicationService;
+import com.paseape.apipaseape.application.service.SancionService;
 import com.paseape.apipaseape.application.service.SolicitudPaseoService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -25,6 +26,7 @@ public class AppTaskScheduler {
 
     private final HeartbeatApplicationService heartbeatApplicationService;
     private final SolicitudPaseoService solicitudPaseoService;
+    private final SancionService sancionService;
 
     /**
      * TAREA 1: Heartbeat preventivo anti-hibernación (Aiven MySQL).
@@ -60,6 +62,44 @@ public class AppTaskScheduler {
             }
         } catch (Exception ex) {
             log.error("[SCHEDULER] Error al expirar solicitudes inmediatas vencidas: {}", ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * TAREA 3: Desbloqueo automático de sanciones temporales cuyo plazo ha vencido.
+     * Se ejecuta cada 5 minutos (300,000 ms).
+     */
+    @Scheduled(
+            initialDelayString = "${app.scheduler.sanciones-desbloqueo.initial-delay-ms:45000}",
+            fixedRateString = "${app.scheduler.sanciones-desbloqueo.interval-ms:300000}"
+    )
+    public void desbloquearSancionesTemporalesVencidas() {
+        try {
+            int totalDesbloqueadas = sancionService.desbloquearSancionesTemporalesVencidas();
+            if (totalDesbloqueadas > 0) {
+                log.info("[SCHEDULER] Se levantaron automáticamente {} sanciones temporales vencidas.", totalDesbloqueadas);
+            }
+        } catch (Exception ex) {
+            log.error("[SCHEDULER] Error al desbloquear sanciones temporales vencidas: {}", ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * TAREA 4: Detección automática de inasistencia del paseador (NO_SHOW_PASEADOR).
+     * Se ejecuta cada 5 minutos (300,000 ms).
+     */
+    @Scheduled(
+            initialDelayString = "${app.scheduler.no-show-paseador.initial-delay-ms:60000}",
+            fixedRateString = "${app.scheduler.no-show-paseador.interval-ms:300000}"
+    )
+    public void procesarNoShowPaseadores() {
+        try {
+            int totalNoShow = solicitudPaseoService.procesarNoShowPaseadores();
+            if (totalNoShow > 0) {
+                log.info("[SCHEDULER] Se procesaron {} solicitudes por NO_SHOW_PASEADOR.", totalNoShow);
+            }
+        } catch (Exception ex) {
+            log.error("[SCHEDULER] Error al procesar NO_SHOW_PASEADOR: {}", ex.getMessage(), ex);
         }
     }
 }

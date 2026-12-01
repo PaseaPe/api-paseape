@@ -11,6 +11,7 @@ import com.paseape.apipaseape.application.repository.IDistritoLimaRepository;
 import com.paseape.apipaseape.application.repository.ITipoDocumentoRepository;
 import com.paseape.apipaseape.application.repository.ITipoGeneroMascotaRepository;
 import com.paseape.apipaseape.application.repository.ITipoMascotaRepository;
+import com.paseape.apipaseape.application.repository.ITipoMotivoCancelacionRepository;
 import com.paseape.apipaseape.application.repository.ITipoNivelEnergiaRepository;
 import com.paseape.apipaseape.application.repository.ITipoRazaRepository;
 import com.paseape.apipaseape.application.repository.ITipoTamanoMascotaRepository;
@@ -23,6 +24,7 @@ import com.paseape.apipaseape.infrastructure.dto.response.parameter.ApplicationP
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.CatalogoItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.DistritoItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoDocumentoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoMotivoCancelacionItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoRazaItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoTamanoMascotaItemResDto;
 
@@ -45,6 +47,7 @@ public class ApplicationParameterService {
     private final ITipoGeneroMascotaRepository tipoGeneroMascotaRepository;
     private final IDiaSemanaRepository diaSemanaRepository;
     private final IBloqueHorarioRepository bloqueHorarioRepository;
+    private final ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
     private final IApplicationParameterDtoMapper parameterDtoMapper;
 
 
@@ -64,6 +67,7 @@ public class ApplicationParameterService {
         List<CatalogoItemResDto> generosMascotaDto = parameterDtoMapper.toTipoGeneroMascotaDtoList(tipoGeneroMascotaRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
         List<TipoTamanoMascotaItemResDto> tamanosMascotaDto = parameterDtoMapper.toTipoTamanoMascotaDtoList(tipoTamanoMascotaRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
         List<CatalogoItemResDto> nivelesEnergiaDto = parameterDtoMapper.toTipoNivelEnergiaDtoList(tipoNivelEnergiaRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
+        List<TipoMotivoCancelacionItemResDto> motivosCancelacionDto = parameterDtoMapper.toTipoMotivoCancelacionDtoList(tipoMotivoCancelacionRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
 
         return ApplicationParameterResDto.builder()
                 .tiposUsuario(tiposUsuarioDto)
@@ -74,6 +78,7 @@ public class ApplicationParameterService {
                 .generosMascota(generosMascotaDto)
                 .tamanosMascota(tamanosMascotaDto)
                 .nivelesEnergia(nivelesEnergiaDto)
+                .motivosCancelacion(motivosCancelacionDto)
                 .build();
     }
 

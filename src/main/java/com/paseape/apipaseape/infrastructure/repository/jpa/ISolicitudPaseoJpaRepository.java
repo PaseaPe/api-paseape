@@ -192,4 +192,15 @@ public interface ISolicitudPaseoJpaRepository extends JpaRepository<SolicitudPas
             @Param("estados") List<Integer> estados,
             Pageable pageable
     );
+
+    @Query("SELECT s FROM SolicitudPaseoEntity s " +
+            "LEFT JOIN FETCH s.paseador p " +
+            "LEFT JOIN FETCH p.usuario " +
+            "LEFT JOIN FETCH s.cliente c " +
+            "LEFT JOIN FETCH c.usuario " +
+            "LEFT JOIN FETCH s.bloqueHorario " +
+            "LEFT JOIN FETCH s.tipoModalidadPaseo " +
+            "WHERE s.solicitudPaseoEstado.id = :estadoAceptadaId " +
+            "AND s.fechaHoraInicioReal IS NULL")
+    List<SolicitudPaseoEntity> findSolicitudesAceptadasSinInicioReal(@Param("estadoAceptadaId") Integer estadoAceptadaId);
 }

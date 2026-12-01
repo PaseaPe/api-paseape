@@ -32,6 +32,7 @@ import com.paseape.apipaseape.infrastructure.util.UtilMethods;
 import java.time.ZoneOffset;
 
 import com.paseape.apipaseape.application.repository.ITipoDuracionPaseoRepository;
+import com.paseape.apipaseape.application.repository.ITipoMotivoCancelacionRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.domain.entity.BloqueHorario;
 import com.paseape.apipaseape.domain.entity.Cliente;
@@ -48,6 +49,7 @@ import com.paseape.apipaseape.domain.entity.SolicitudPaseoMascota;
 import com.paseape.apipaseape.domain.entity.TipoDuracionPaseo;
 import com.paseape.apipaseape.domain.entity.TipoMetodoPago;
 import com.paseape.apipaseape.domain.entity.TipoModalidadPaseo;
+import com.paseape.apipaseape.domain.entity.TipoMotivoCancelacion;
 import com.paseape.apipaseape.domain.entity.TipoNotificacion;
 import com.paseape.apipaseape.domain.entity.TipoOrigenTraza;
 import com.paseape.apipaseape.domain.entity.Usuario;
@@ -105,6 +107,8 @@ public class SolicitudPaseoService {
     private final ISolicitudPaseoRecorridoRepository solicitudPaseoRecorridoRepository;
     private final ISolicitudPaseoUbicacionEnVivoDtoMapper solicitudPaseoUbicacionEnVivoDtoMapper;
     private final ISolicitudPaseoRecorridoDtoMapper solicitudPaseoRecorridoDtoMapper;
+    private final PenalidadService penalidadService;
+    private final ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
 
     @Transactional(rollbackFor = Exception.class)
     public SolicitudPaseoResDto crearSolicitudInmediata(String userEmail, CrearSolicitudInmediataReqDto reqDto) throws BadRequestException {
@@ -860,6 +864,11 @@ public class SolicitudPaseoService {
             throw new BadRequestException(MessageCodes.ResponseCodeBR03, Constant.MSJ_ERROR_SOLICITUD_NO_CANCELABLE);
         }
 
+        TipoMotivoCancelacion motivoCatalogo = resolverMotivoCancelacion(
+                reqDto != null ? reqDto.getMotivoCancelacionId() : null,
+                Constant.ROL_PASEADOR
+        );
+
         String motivo = (reqDto != null && StringUtils.hasText(reqDto.getMotivo()))
                 ? reqDto.getMotivo().trim()
                 : "";
@@ -871,6 +880,28 @@ public class SolicitudPaseoService {
         solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_CANCELADA));
         solicitud.setMotivoRechazoCancelacion(motivo);
         SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+        // Evaluar penalidad según catálogo de motivo o ventana de tiempo
+        if (motivoCatalogo != null && Integer.valueOf(4).equals(motivoCatalogo.getTipoPenalidadId())) {
+            Usuario clienteUsuario = guardada.getCliente() != null ? guardada.getCliente().getUsuario() : null;
+            penalidadService.registrarPenalidad(
+                    clienteUsuario,
+                    Constant.COD_PENALIDAD_NO_SHOW_CLIENTE,
+                    guardada,
+                    Constant.ORIGEN_DETECCION_CANCELACION,
+                    motivo
+            );
+        } else if (motivoCatalogo == null || motivoCatalogo.getTipoPenalidadId() != null) {
+            if (esCancelacionTardia(guardada, 120, 3)) {
+                penalidadService.registrarPenalidad(
+                        usuario,
+                        Constant.COD_PENALIDAD_CANCELACION_TARDIA_PASEADOR,
+                        guardada,
+                        Constant.ORIGEN_DETECCION_CANCELACION,
+                        motivo
+                );
+            }
+        }
 
         String paseadorNombre = obtenerNombreCompletoPaseador(usuario, paseador);
         Usuario destinatario = guardada.getCliente() != null ? guardada.getCliente().getUsuario() : null;
@@ -1035,6 +1066,29 @@ public class SolicitudPaseoService {
 
         paseador.incrementarPaseosCompletados();
         paseadorRepository.save(paseador);
+
+        // Evaluación automática de cumplimiento en finalización (HU28 / Sprint 4)
+        if (guardada.getTipoDuracionPaseo() != null && guardada.getTipoDuracionPaseo().getMinutos() != null) {
+            int duracionContratadaSeg = guardada.getTipoDuracionPaseo().getMinutos() * 60;
+            if (duracionSegundos < (int) Math.floor(duracionContratadaSeg * 0.80)) {
+                penalidadService.registrarPenalidad(
+                        usuario,
+                        Constant.COD_PENALIDAD_FINALIZACION_ANTICIPADA,
+                        guardada,
+                        Constant.ORIGEN_DETECCION_FINALIZACION,
+                        "Duración real: " + duracionSegundos + "s de " + duracionContratadaSeg + "s contratados"
+                );
+            }
+        }
+        if (duracionSegundos >= 900 && (totalPuntos == 0 || distanciaMetros.compareTo(BigDecimal.valueOf(50)) < 0)) {
+            penalidadService.registrarPenalidad(
+                    usuario,
+                    Constant.COD_PENALIDAD_TELEMETRIA_INSUFICIENTE,
+                    guardada,
+                    Constant.ORIGEN_DETECCION_FINALIZACION,
+                    "Puntos GPS: " + totalPuntos + ", distancia: " + distanciaMetros + " m"
+            );
+        }
 
 
         // Notificación interna para el cliente
@@ -1211,7 +1265,12 @@ public class SolicitudPaseoService {
                 ? reqDto.getMotivo().trim()
                 : null;
 
+        TipoMotivoCancelacion motivoCatalogo = null;
         if (estadoId == Constant.ID_ESTADO_SOLICITUD_ACEPTADA) {
+            motivoCatalogo = resolverMotivoCancelacion(
+                    reqDto != null ? reqDto.getMotivoCancelacionId() : null,
+                    Constant.ROL_CLIENTE
+            );
             if (motivo == null || motivo.length() < 10) {
                 throw new BadRequestException(MessageCodes.ResponseCodeBR01, Constant.MSJ_ERROR_MOTIVO_CANCELACION_OBLIGATORIO);
             }
@@ -1220,6 +1279,18 @@ public class SolicitudPaseoService {
         solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_CANCELADA));
         solicitud.setMotivoRechazoCancelacion(motivo);
         SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+        if (estadoId == Constant.ID_ESTADO_SOLICITUD_ACEPTADA
+                && (motivoCatalogo == null || motivoCatalogo.getTipoPenalidadId() != null)
+                && esCancelacionTardia(guardada, 60, 3)) {
+            penalidadService.registrarPenalidad(
+                    usuario,
+                    Constant.COD_PENALIDAD_CANCELACION_TARDIA_CLIENTE,
+                    guardada,
+                    Constant.ORIGEN_DETECCION_CANCELACION,
+                    motivo
+            );
+        }
 
         if (guardada.getPaseador() != null && guardada.getPaseador().getUsuario() != null) {
             Usuario destinatarioPaseador = guardada.getPaseador().getUsuario();
@@ -1250,6 +1321,116 @@ public class SolicitudPaseoService {
             return usuario.getNombres().trim() + apellidos;
         }
         return "Cliente";
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int procesarNoShowPaseadores() {
+        List<SolicitudPaseo> pendientes = solicitudPaseoRepository.findSolicitudesAceptadasSinInicioReal(
+                Constant.ID_ESTADO_SOLICITUD_ACEPTADA
+        );
+        if (pendientes.isEmpty()) {
+            return 0;
+        }
+
+        LocalDateTime ahoraUtc = LocalDateTime.now(ZoneOffset.UTC);
+        int procesadas = 0;
+
+        for (SolicitudPaseo solicitud : pendientes) {
+            boolean esNoShow = false;
+            boolean esInmediato = solicitud.getTipoModalidadPaseo() != null
+                    && Integer.valueOf(Constant.ID_MODALIDAD_INMEDIATO).equals(solicitud.getTipoModalidadPaseo().getId());
+
+            if (esInmediato) {
+                if (solicitud.getFechaHoraAceptada() != null
+                        && ahoraUtc.isAfter(solicitud.getFechaHoraAceptada().plusMinutes(25))) {
+                    esNoShow = true;
+                }
+            } else if (solicitud.getFechaProgramada() != null
+                    && solicitud.getBloqueHorario() != null
+                    && solicitud.getBloqueHorario().getHoraInicio() != null) {
+                LocalDateTime inicioProgramadoUtc = solicitud.getFechaProgramada()
+                        .atTime(solicitud.getBloqueHorario().getHoraInicio())
+                        .atZone(ZoneId.of("America/Lima"))
+                        .withZoneSameInstant(ZoneOffset.UTC)
+                        .toLocalDateTime();
+                if (ahoraUtc.isAfter(inicioProgramadoUtc.plusMinutes(15))) {
+                    esNoShow = true;
+                }
+            }
+
+            if (!esNoShow) {
+                continue;
+            }
+
+            solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_CANCELADA));
+            solicitud.setMotivoRechazoCancelacion("Cancelado automáticamente por inasistencia del paseador (no-show).");
+            SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+            if (guardada.getCliente() != null && guardada.getCliente().getUsuario() != null) {
+                Notificacion notifCliente = Notificacion.builder()
+                        .uuid(UUID.randomUUID().toString())
+                        .destinatarioUsuario(guardada.getCliente().getUsuario())
+                        .tipoNotificacion(new TipoNotificacion(Constant.ID_TIPO_NOTIFICACION_SOLICITUD_CANCELADA))
+                        .titulo(Constant.TITULO_NOTIF_SOLICITUD_CANCELADA_PASEADOR)
+                        .mensaje("El paseo " + guardada.getCodigoReserva() + " fue cancelado automáticamente porque el paseador no inició el servicio dentro del tiempo de tolerancia.")
+                        .referenciaId(guardada.getId())
+                        .referenciaTipo(Constant.REFERENCIA_TIPO_SOLICITUD_PASEO)
+                        .leido(false)
+                        .estado(Constant.ESTADO_LOGICO_ACTIVO)
+                        .build();
+                notificacionRepository.save(notifCliente);
+            }
+
+            if (guardada.getPaseador() != null && guardada.getPaseador().getUsuario() != null) {
+                penalidadService.registrarPenalidad(
+                        guardada.getPaseador().getUsuario(),
+                        Constant.COD_PENALIDAD_NO_SHOW_PASEADOR,
+                        guardada,
+                        Constant.ORIGEN_DETECCION_SCHEDULER,
+                        "No inició el paseo dentro de la ventana de tolerancia."
+                );
+            }
+            procesadas++;
+        }
+        return procesadas;
+    }
+
+    private TipoMotivoCancelacion resolverMotivoCancelacion(Integer motivoCancelacionId, String rolEsperado) throws BadRequestException {
+        if (motivoCancelacionId == null) {
+            return null;
+        }
+        TipoMotivoCancelacion catalogo = tipoMotivoCancelacionRepository.findById(motivoCancelacionId);
+        if (catalogo == null || (catalogo.getEstado() != null && catalogo.getEstado() != Constant.ESTADO_LOGICO_ACTIVO)) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR01, "El motivo de cancelación seleccionado no es válido.");
+        }
+        if (!rolEsperado.equalsIgnoreCase(catalogo.getRolAplicable())
+                && !Constant.ROL_APLICABLE_AMBOS.equalsIgnoreCase(catalogo.getRolAplicable())) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR03, "El motivo de cancelación no corresponde a tu rol.");
+        }
+        return catalogo;
+    }
+
+    private boolean esCancelacionTardia(SolicitudPaseo solicitud, int minutosAntesProgramado, int minutosGraciaInmediato) {
+        LocalDateTime ahoraUtc = LocalDateTime.now(ZoneOffset.UTC);
+        boolean esInmediato = solicitud.getTipoModalidadPaseo() != null
+                && Integer.valueOf(Constant.ID_MODALIDAD_INMEDIATO).equals(solicitud.getTipoModalidadPaseo().getId());
+
+        if (esInmediato) {
+            return solicitud.getFechaHoraAceptada() != null
+                    && ahoraUtc.isAfter(solicitud.getFechaHoraAceptada().plusMinutes(minutosGraciaInmediato));
+        }
+
+        if (solicitud.getFechaProgramada() != null
+                && solicitud.getBloqueHorario() != null
+                && solicitud.getBloqueHorario().getHoraInicio() != null) {
+            LocalDateTime inicioProgramadoUtc = solicitud.getFechaProgramada()
+                    .atTime(solicitud.getBloqueHorario().getHoraInicio())
+                    .atZone(ZoneId.of("America/Lima"))
+                    .withZoneSameInstant(ZoneOffset.UTC)
+                    .toLocalDateTime();
+            return ahoraUtc.isAfter(inicioProgramadoUtc.minusMinutes(minutosAntesProgramado));
+        }
+        return false;
     }
 
     private String obtenerNombreCompletoPaseador(Usuario usuario, Paseador paseador) {

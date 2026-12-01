@@ -266,10 +266,10 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | `GET` | `/admin/reportes` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
 | `GET` | `/admin/reportes/{uuid}` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
 | `PATCH` | `/admin/reportes/{uuid}/gestionar` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
-| `POST` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **PENDIENTE** |
-| `PATCH` | `/admin/sanciones/{uuid}/levantar` | `ADMINISTRADOR` | HU40 | **PENDIENTE** |
-| `GET` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **PENDIENTE** |
-| `GET` | `/mi-cuenta/estado-sanciones` | `CLIENTE`, `PASEADOR` | Transparencia Puntaje | **PENDIENTE** |
+| `POST` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
+| `PATCH` | `/admin/sanciones/{uuid}/levantar` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
+| `GET` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
+| `GET` | `/mi-cuenta/estado-sanciones` | `CLIENTE`, `PASEADOR` | Transparencia Puntaje | **IMPLEMENTADO** |
 
 ---
 
@@ -293,7 +293,7 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | **Base BD y Catálogos** | Migraciones `V2.3.0` y `V2.3.1`, mantenedor `HU41`–`HU44` y diseño Figma Sprint 4 | — | **COMPLETADO** |
 | **Bloque 0 – Base Común y Seguridad** | Constantes en `Constant.java` y restricción de rutas `/admin/**` en `SecurityConfig` | Base BD | **COMPLETADO** |
 | **Bloque 1 – Reputación y Reseñas (`HU32`, `HU33`, `HU34`)** | Calificación 1–5 ★, opinión única, métricas en `Paseador` y paneles público/privado | Bloque 0 | **COMPLETADO** |
-| **Bloque 2 – Sanciones (`HU40`), Penalidades y Cancelación** | Motivos en `/application-parameters`, `SancionService`, `PenalidadService`, `mi-cuenta/estado-sanciones`, filtro JWT y jobs | Bloque 0 | **PENDIENTE** |
+| **Bloque 2 – Sanciones (`HU40`), Penalidades y Cancelación** | Motivos en `/application-parameters`, `SancionService`, `PenalidadService`, `mi-cuenta/estado-sanciones`, filtro JWT y jobs | Bloque 0 | **COMPLETADO** |
 | **Bloque 3 – Reportes e Incidencias (`HU35/36`, `HU37`)** | `POST /reportes` (`multipart/form-data`), bandeja/gestión Admin, seguimiento y penalidad grave | Bloque 2 | **PENDIENTE** |
 | **Bloque 4 – Integración `app-android-paseape`** | Conexión de pantallas Figma (`SCR_S3_05`, `SCR_S4_01`–`08`, modales y drawer Admin) | Bloques 1, 2 y 3 | **PENDIENTE** |
 
@@ -315,14 +315,14 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 - [x] `GET /calificaciones/paseador` y `GET /calificaciones/paseadores/{uuid}` (`HU34`): resumen $O(1)$ y paginación en hora Lima.
 - [x] Pruebas unitarias (`CalificacionServiceTest`, `CalificacionValidatorTest`).
 
-#### Bloque 2: Sanciones (`HU40`), Penalidades y Cancelación — **PENDIENTE**
-- [ ] Exponer `tipo_motivo_cancelacion` (`V2.3.1`) en `ApplicationParameterService` / `ApplicationParameterController`.
-- [ ] Dominio, entidades JPA, repositorios y mappers para `TipoPenalidad`, `UsuarioPenalidad` y `UsuarioSancion`.
-- [ ] `SancionService` + `SancionValidator` + endpoints Admin (`POST /admin/usuarios/{uuid}/sanciones`, `PATCH /admin/sanciones/{uuid}/levantar`, `GET /admin/usuarios/{uuid}/sanciones`).
-- [ ] Endpoint `GET /mi-cuenta/estado-sanciones` para Cliente y Paseador.
-- [ ] Validación de cuenta `ACTIVO` en `JwtAuthenticationFilter` / `CustomUserDetailsService` y job de desbloqueo automático en `AppTaskScheduler`.
-- [ ] `PenalidadService` (acumulador idempotente y escalamiento) + actualización de `CancelarSolicitudReqDto` (`motivo_cancelacion_id` + `motivo`) y hooks en `SolicitudPaseoService` / `AppTaskScheduler`.
-- [ ] Pruebas unitarias (`SancionServiceTest`, `PenalidadServiceTest`, `SolicitudPaseoServiceTest`).
+#### Bloque 2: Sanciones (`HU40`), Penalidades y Cancelación — **COMPLETADO**
+- [x] Exponer `tipo_motivo_cancelacion` (`V2.3.1`) en `ApplicationParameterService` / `ApplicationParameterController`.
+- [x] Dominio, entidades JPA, repositorios y mappers para `TipoPenalidad`, `UsuarioPenalidad` y `UsuarioSancion`.
+- [x] `SancionService` + `SancionValidator` + endpoints Admin (`POST /admin/usuarios/{uuid}/sanciones`, `PATCH /admin/sanciones/{uuid}/levantar`, `GET /admin/usuarios/{uuid}/sanciones`).
+- [x] Endpoint `GET /mi-cuenta/estado-sanciones` para Cliente y Paseador.
+- [x] Validación de cuenta `ACTIVO` en `JwtAuthenticationFilter` y job de desbloqueo automático en `AppTaskScheduler`.
+- [x] `PenalidadService` (acumulador idempotente y escalamiento) + actualización de `CancelarSolicitudReqDto` (`motivo_cancelacion_id` + `motivo`) y hooks en `SolicitudPaseoService` / `AppTaskScheduler`.
+- [x] Pruebas unitarias (`SancionServiceTest`, `SancionValidatorTest`, `PenalidadServiceTest`, `SolicitudPaseoServiceTest`).
 
 #### Bloque 3: Reportes e Incidencias (`HU35/36`, `HU37`) — **PENDIENTE**
 - [ ] Dominio, entidades JPA, repositorios y mappers para `CategoriaReporte`, `EstadoReporte`, `ReporteIncidencia` y `ReporteSeguimiento`.

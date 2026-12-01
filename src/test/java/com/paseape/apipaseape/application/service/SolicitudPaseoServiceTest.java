@@ -13,6 +13,7 @@ import com.paseape.apipaseape.application.repository.ISolicitudPaseoRepository;
 import com.paseape.apipaseape.application.repository.ISolicitudPaseoRecorridoRepository;
 import com.paseape.apipaseape.application.repository.ISolicitudPaseoUbicacionEnVivoRepository;
 import com.paseape.apipaseape.application.repository.ITipoDuracionPaseoRepository;
+import com.paseape.apipaseape.application.repository.ITipoMotivoCancelacionRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.domain.entity.BloqueHorario;
 import com.paseape.apipaseape.domain.entity.Cliente;
@@ -100,6 +101,10 @@ class SolicitudPaseoServiceTest {
     private ISolicitudPaseoUbicacionEnVivoDtoMapper solicitudPaseoUbicacionEnVivoDtoMapper;
     @Mock
     private ISolicitudPaseoRecorridoDtoMapper solicitudPaseoRecorridoDtoMapper;
+    @Mock
+    private PenalidadService penalidadService;
+    @Mock
+    private ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
 
     private ISolicitudPaseoDtoMapper solicitudPaseoDtoMapper;
     private SolicitudPaseoService service;
@@ -133,7 +138,9 @@ class SolicitudPaseoServiceTest {
                 solicitudPaseoUbicacionEnVivoRepository,
                 solicitudPaseoRecorridoRepository,
                 solicitudPaseoUbicacionEnVivoDtoMapper,
-                solicitudPaseoRecorridoDtoMapper
+                solicitudPaseoRecorridoDtoMapper,
+                penalidadService,
+                tipoMotivoCancelacionRepository
         );
 
         clienteUsuario = Usuario.builder()

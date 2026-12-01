@@ -199,4 +199,15 @@ public class SolicitudPaseoRepository implements ISolicitudPaseoRepository {
         Page<SolicitudPaseoEntity> entities = jpaRepository.findByClienteIdAndEstadosPaginado(clienteId, estados, pageable);
         return entities.map(mapper::toDomain);
     }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesAceptadasSinInicioReal(Integer estadoAceptadaId) {
+        if (estadoAceptadaId == null) {
+            return List.of();
+        }
+        return jpaRepository.findSolicitudesAceptadasSinInicioReal(estadoAceptadaId)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
 }

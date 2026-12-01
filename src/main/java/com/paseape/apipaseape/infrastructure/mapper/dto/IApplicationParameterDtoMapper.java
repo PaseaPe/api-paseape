@@ -14,6 +14,7 @@ import com.paseape.apipaseape.domain.entity.TipoGeneroMascota;
 import com.paseape.apipaseape.domain.entity.TipoMascota;
 import com.paseape.apipaseape.domain.entity.TipoMetodoPago;
 import com.paseape.apipaseape.domain.entity.TipoModalidadPaseo;
+import com.paseape.apipaseape.domain.entity.TipoMotivoCancelacion;
 import com.paseape.apipaseape.domain.entity.TipoNivelEnergia;
 import com.paseape.apipaseape.domain.entity.TipoNotificacion;
 import com.paseape.apipaseape.domain.entity.TipoRaza;
@@ -22,6 +23,7 @@ import com.paseape.apipaseape.domain.entity.TipoUsuario;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.CatalogoItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.DistritoItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoDocumentoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoMotivoCancelacionItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoRazaItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoTamanoMascotaItemResDto;
 
@@ -76,4 +78,7 @@ public interface IApplicationParameterDtoMapper {
 
     CatalogoItemResDto toCatalogoItemResDto(TipoNotificacion entity);
     List<CatalogoItemResDto> toTipoNotificacionDtoList(List<TipoNotificacion> entities);
+
+    TipoMotivoCancelacionItemResDto toTipoMotivoCancelacionItemResDto(TipoMotivoCancelacion entity);
+    List<TipoMotivoCancelacionItemResDto> toTipoMotivoCancelacionDtoList(List<TipoMotivoCancelacion> entities);
 }

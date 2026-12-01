@@ -28,4 +28,5 @@ public class ApplicationParameterResDto {
     private List<CatalogoItemResDto> nivelesEnergia;
     private List<CatalogoItemResDto> diasSemana;
     private List<CatalogoItemResDto> bloquesHorario;
+    private List<TipoMotivoCancelacionItemResDto> motivosCancelacion;
 }

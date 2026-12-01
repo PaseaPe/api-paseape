@@ -374,4 +374,38 @@ public class Constant {
     public static final String MSJ_CALIFICACIONES_PASEADOR_OBTENIDAS = "Calificaciones del paseador obtenidas exitosamente";
     public static final String MSJ_PASEADOR_SIN_CALIFICACIONES = "Aún no cuenta con calificaciones registradas.";
     public static final String MSJ_PASEADOR_CON_CALIFICACIONES = "Resumen de calificaciones obtenido exitosamente.";
+
+    // SANCIONES Y PENALIDADES (HU40 + MOTOR DE PENALIDADES)
+    public static final String TIPO_SANCION_TEMPORAL = "TEMPORAL";
+    public static final String TIPO_SANCION_PERMANENTE = "PERMANENTE";
+
+    public static final String ORIGEN_SANCION_MANUAL_ADMIN = "MANUAL_ADMIN";
+    public static final String ORIGEN_SANCION_AUTOMATICO_PENALIDAD = "AUTOMATICO_PENALIDAD";
+
+    public static final String ORIGEN_DETECCION_CANCELACION = "CANCELACION";
+    public static final String ORIGEN_DETECCION_FINALIZACION = "FINALIZACION";
+    public static final String ORIGEN_DETECCION_SCHEDULER = "SCHEDULER";
+    public static final String ORIGEN_DETECCION_REPORTE = "REPORTE";
+
+    public static final int UMBRAL_PUNTOS_SUSPENSION_24H = 4;
+    public static final int HORAS_SUSPENSION_NIVEL_1 = 24;
+    public static final int UMBRAL_PUNTOS_SUSPENSION_7D = 7;
+    public static final int HORAS_SUSPENSION_NIVEL_2 = 168;
+    public static final int UMBRAL_PUNTOS_SUSPENSION_30D = 10;
+    public static final int HORAS_SUSPENSION_NIVEL_3 = 720;
+
+    public static final String ROL_APLICABLE_AMBOS = "AMBOS";
+    public static final String REFERENCIA_TIPO_USUARIO_SANCION = "USUARIO_SANCION";
+    public static final String REFERENCIA_TIPO_USUARIO_PENALIDAD = "USUARIO_PENALIDAD";
+
+    public static final String TITULO_NOTIF_PENALIDAD_APLICADA = "Has recibido una penalidad en tu cuenta";
+    public static final String TITULO_NOTIF_CUENTA_SUSPENDIDA = "Tu cuenta ha sido suspendida temporalmente";
+    public static final String TITULO_NOTIF_CUENTA_BLOQUEADA = "Tu cuenta ha sido bloqueada permanentemente";
+    public static final String TITULO_NOTIF_SANCION_LEVANTADA = "Tu sanción ha sido levantada";
+    public static final String TITULO_NOTIF_ALERTA_BLOQUEO_ADMIN = "Alerta de usuario con 10+ puntos de penalidad";
+
+    public static final String MSJ_SANCION_REGISTRADA_EXITO = "Sanción aplicada exitosamente";
+    public static final String MSJ_SANCION_LEVANTADA_EXITO = "Sanción levantada exitosamente";
+    public static final String MSJ_SANCIONES_OBTENIDAS_EXITO = "Historial de sanciones obtenido exitosamente";
+    public static final String MSJ_ESTADO_SANCIONES_OBTENIDO_EXITO = "Estado de sanciones y puntos obtenido exitosamente";
 }
