@@ -64,6 +64,7 @@ import com.paseape.apipaseape.infrastructure.dto.response.SolicitudPaseoResDto;
 import com.paseape.apipaseape.infrastructure.exception.BadRequestException;
 import com.paseape.apipaseape.infrastructure.mapper.dto.ISolicitudPaseoDtoMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -109,6 +110,9 @@ public class SolicitudPaseoService {
     private final ISolicitudPaseoRecorridoDtoMapper solicitudPaseoRecorridoDtoMapper;
     private final PenalidadService penalidadService;
     private final ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
+
+    @Value("${app.penalidades.evaluar-cancelacion-tardia:true}")
+    private boolean evaluarCancelacionTardia = true;
 
     @Transactional(rollbackFor = Exception.class)
     public SolicitudPaseoResDto crearSolicitudInmediata(String userEmail, CrearSolicitudInmediataReqDto reqDto) throws BadRequestException {
@@ -892,7 +896,7 @@ public class SolicitudPaseoService {
                     motivo
             );
         } else if (motivoCatalogo == null || motivoCatalogo.getTipoPenalidadId() != null) {
-            if (esCancelacionTardia(guardada, 120, 3)) {
+            if (!evaluarCancelacionTardia || esCancelacionTardia(guardada, 120, 3)) {
                 penalidadService.registrarPenalidad(
                         usuario,
                         Constant.COD_PENALIDAD_CANCELACION_TARDIA_PASEADOR,
@@ -1282,7 +1286,7 @@ public class SolicitudPaseoService {
 
         if (estadoId == Constant.ID_ESTADO_SOLICITUD_ACEPTADA
                 && (motivoCatalogo == null || motivoCatalogo.getTipoPenalidadId() != null)
-                && esCancelacionTardia(guardada, 60, 3)) {
+                && (!evaluarCancelacionTardia || esCancelacionTardia(guardada, 60, 3))) {
             penalidadService.registrarPenalidad(
                     usuario,
                     Constant.COD_PENALIDAD_CANCELACION_TARDIA_CLIENTE,
