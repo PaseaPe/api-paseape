@@ -210,4 +210,15 @@ public class SolicitudPaseoRepository implements ISolicitudPaseoRepository {
                 .map(mapper::toDomain)
                 .toList();
     }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesReportablesByUsuarioId(Long usuarioId, List<Integer> estadosIds) {
+        if (usuarioId == null || estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findSolicitudesReportablesByUsuarioId(usuarioId, estadosIds)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
 }

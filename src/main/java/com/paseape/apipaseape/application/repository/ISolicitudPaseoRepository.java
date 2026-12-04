@@ -46,4 +46,6 @@ public interface ISolicitudPaseoRepository {
     Page<SolicitudPaseo> findByClienteIdAndEstadosPaginado(Long clienteId, List<Integer> estados, Pageable pageable);
 
     List<SolicitudPaseo> findSolicitudesAceptadasSinInicioReal(Integer estadoAceptadaId);
+
+    List<SolicitudPaseo> findSolicitudesReportablesByUsuarioId(Long usuarioId, List<Integer> estadosIds);
 }

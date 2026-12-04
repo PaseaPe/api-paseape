@@ -6,8 +6,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.paseape.apipaseape.application.repository.IBloqueHorarioRepository;
+import com.paseape.apipaseape.application.repository.ICategoriaReporteRepository;
 import com.paseape.apipaseape.application.repository.IDiaSemanaRepository;
 import com.paseape.apipaseape.application.repository.IDistritoLimaRepository;
+import com.paseape.apipaseape.application.repository.IEstadoReporteRepository;
 import com.paseape.apipaseape.application.repository.ITipoDocumentoRepository;
 import com.paseape.apipaseape.application.repository.ITipoGeneroMascotaRepository;
 import com.paseape.apipaseape.application.repository.ITipoMascotaRepository;
@@ -22,7 +24,9 @@ import com.paseape.apipaseape.domain.entity.TipoRaza;
 import com.paseape.apipaseape.domain.entity.TipoUsuario;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.ApplicationParameterResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.CatalogoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.CategoriaReporteItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.DistritoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.EstadoReporteItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoDocumentoItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoMotivoCancelacionItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoRazaItemResDto;
@@ -48,6 +52,8 @@ public class ApplicationParameterService {
     private final IDiaSemanaRepository diaSemanaRepository;
     private final IBloqueHorarioRepository bloqueHorarioRepository;
     private final ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
+    private final ICategoriaReporteRepository categoriaReporteRepository;
+    private final IEstadoReporteRepository estadoReporteRepository;
     private final IApplicationParameterDtoMapper parameterDtoMapper;
 
 
@@ -68,6 +74,8 @@ public class ApplicationParameterService {
         List<TipoTamanoMascotaItemResDto> tamanosMascotaDto = parameterDtoMapper.toTipoTamanoMascotaDtoList(tipoTamanoMascotaRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
         List<CatalogoItemResDto> nivelesEnergiaDto = parameterDtoMapper.toTipoNivelEnergiaDtoList(tipoNivelEnergiaRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
         List<TipoMotivoCancelacionItemResDto> motivosCancelacionDto = parameterDtoMapper.toTipoMotivoCancelacionDtoList(tipoMotivoCancelacionRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
+        List<CategoriaReporteItemResDto> categoriasReporteDto = parameterDtoMapper.toCategoriaReporteDtoList(categoriaReporteRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
+        List<EstadoReporteItemResDto> estadosReporteDto = parameterDtoMapper.toEstadoReporteDtoList(estadoReporteRepository.findAllByEstado(ESTADO_LOGICO_ACTIVO));
 
         return ApplicationParameterResDto.builder()
                 .tiposUsuario(tiposUsuarioDto)
@@ -79,6 +87,8 @@ public class ApplicationParameterService {
                 .tamanosMascota(tamanosMascotaDto)
                 .nivelesEnergia(nivelesEnergiaDto)
                 .motivosCancelacion(motivosCancelacionDto)
+                .categoriasReporte(categoriasReporteDto)
+                .estadosReporte(estadosReporteDto)
                 .build();
     }
 

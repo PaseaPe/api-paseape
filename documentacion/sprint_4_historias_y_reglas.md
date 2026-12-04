@@ -177,7 +177,7 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
 ### D. HU37 – Revisar reportes y reclamos de usuarios
 * **Identificador:** HU37 | **Rol:** Administrador | **Estimación:** 1 día | **Prioridad:** 61 | **Puntos:** 2
 * **Dependencias:** HU35, HU36 (creación de reportes por cliente y paseador)
-* **Estado:** **PENDIENTE**
+* **Estado:** **IMPLEMENTADO Y VERIFICADO**
 
 #### Criterios de Aceptación
 1. **Escenario 1 – Visualización de reportes:** Dado que existen reportes registrados, cuando el administrador acceda a la bandeja, el sistema muestra una lista paginada con `codigo_reporte`, fecha (`creado_el` en Lima), categoría, prioridad sugerida y estado, con filtros por estado, categoría y rango de fechas.
@@ -185,7 +185,8 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
 
 #### Diseño de Implementación Previsto
 * **Endpoints:**
-  * *Base HU35/HU36 (creación por usuario):* `POST /api-paseape/reportes` (`multipart/form-data`): recibe los datos del reporte (`solicitud_paseo_uuid` opcional, `usuario_reportado_uuid` opcional, `categoria_reporte_id`, `titulo`, `descripcion`) junto con las fotos/capturas de evidencia en la misma petición. Si se adjuntan archivos, crea el `folder_digital_document`, los sube a OCI Object Storage y registra cada `digital_document` con tipo `5: EVIDENCIA_REPORTE`. En el frontend, el combo opcional de paseo relacionado lista todos los paseos del usuario mostrando el formato `codigo_reserva (folio) - fecha - estado`.
+  * *Base HU35/HU36 (combo previo de paseos reportables):* `GET /api-paseape/reportes/solicitudes-disponibles`: retorna los paseos del usuario autenticado (`CLIENTE` o `PASEADOR`) con paseador asignado en los estados `ACEPTADA` (`2`), `CANCELADA` (`4`), `EN_CURSO` (`5`) y `FINALIZADA` (`6`), ordenados por fecha descendente con `etiqueta_combo` (`codigo_reserva - fecha - estado`) y datos de la contraparte (`SolicitudReportableResDto`).
+  * *Base HU35/HU36 (creación por usuario):* `POST /api-paseape/reportes` (`multipart/form-data`): recibe los datos del reporte (`solicitud_paseo_uuid` opcional, `usuario_reportado_uuid` opcional, `categoria_reporte_id`, `titulo`, `descripcion`) junto con las fotos/capturas de evidencia en la misma petición. Si se adjuntan archivos, crea el `folder_digital_document`, los sube a OCI Object Storage y registra cada `digital_document` con tipo `5: EVIDENCIA_REPORTE`. En el frontend, el combo opcional de paseo relacionado consume `GET /reportes/solicitudes-disponibles`.
   * *Notificación al crear reporte:* Al persistirse el reporte, se registra la notificación interna `REPORTE_RECIBIDO` (ID `8`) **tanto para el usuario reportante** (confirmación de recepción) **como para los administradores activos** (alerta operativa en bandeja).
   * *HU37 (gestión Admin — accesible desde el menú lateral vertical del botón hamburguesa):*
     * `GET /api-paseape/admin/reportes?estado_id=&categoria_id=&page=0&size=10`
@@ -262,10 +263,11 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | `POST` | `/calificaciones/solicitudes/{uuid}` | `CLIENTE` | HU32, HU33 | **IMPLEMENTADO** |
 | `GET` | `/calificaciones/paseador` | `PASEADOR` | HU34 | **IMPLEMENTADO** |
 | `GET` | `/calificaciones/paseadores/{uuid}` | Autenticado | HU34 | **IMPLEMENTADO** |
-| `POST` | `/reportes` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **PENDIENTE** |
-| `GET` | `/admin/reportes` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
-| `GET` | `/admin/reportes/{uuid}` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
-| `PATCH` | `/admin/reportes/{uuid}/gestionar` | `ADMINISTRADOR` | HU37 | **PENDIENTE** |
+| `GET` | `/reportes/solicitudes-disponibles` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
+| `POST` | `/reportes` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
+| `GET` | `/admin/reportes` | `ADMINISTRADOR` | HU37 | **IMPLEMENTADO** |
+| `GET` | `/admin/reportes/{uuid}` | `ADMINISTRADOR` | HU37 | **IMPLEMENTADO** |
+| `PATCH` | `/admin/reportes/{uuid}/gestionar` | `ADMINISTRADOR` | HU37 | **IMPLEMENTADO** |
 | `POST` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
 | `PATCH` | `/admin/sanciones/{uuid}/levantar` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
 | `GET` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
@@ -294,8 +296,8 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | **Bloque 0 – Base Común y Seguridad** | Constantes en `Constant.java` y restricción de rutas `/admin/**` en `SecurityConfig` | Base BD | **COMPLETADO** |
 | **Bloque 1 – Reputación y Reseñas (`HU32`, `HU33`, `HU34`)** | Calificación 1–5 ★, opinión única, métricas en `Paseador` y paneles público/privado | Bloque 0 | **COMPLETADO** |
 | **Bloque 2 – Sanciones (`HU40`), Penalidades y Cancelación** | Motivos en `/application-parameters`, `SancionService`, `PenalidadService`, `mi-cuenta/estado-sanciones`, filtro JWT y jobs | Bloque 0 | **COMPLETADO** |
-| **Bloque 3 – Reportes e Incidencias (`HU35/36`, `HU37`)** | `POST /reportes` (`multipart/form-data`), bandeja/gestión Admin, seguimiento y penalidad grave | Bloque 2 | **PENDIENTE** |
-| **Bloque 4 – Integración `app-android-paseape`** | Conexión de pantallas Figma (`SCR_S3_05`, `SCR_S4_01`–`08`, modales y drawer Admin) | Bloques 1, 2 y 3 | **PENDIENTE** |
+| **Bloque 3 – Reportes e Incidencias (`HU35/36`, `HU37`)** | `POST /reportes` (`multipart/form-data`), bandeja/gestión Admin, seguimiento y penalidad grave | Bloque 2 | **COMPLETADO** |
+| **Bloque 4 – Integración `app-android-paseape`** | Conexión de pantallas Figma (`SCR_S3_05`, `SCR_S4_01`–`08`, modales y drawer Admin) *(a cargo del equipo frontend)* | Bloques 1, 2 y 3 | **PENDIENTE (FRONTEND)** |
 
 ### Detalle de Tareas por Bloque
 
@@ -324,11 +326,11 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 - [x] `PenalidadService` (acumulador idempotente y escalamiento) + actualización de `CancelarSolicitudReqDto` (`motivo_cancelacion_id` + `motivo`) y hooks en `SolicitudPaseoService` / `AppTaskScheduler`.
 - [x] Pruebas unitarias (`SancionServiceTest`, `SancionValidatorTest`, `PenalidadServiceTest`, `SolicitudPaseoServiceTest`).
 
-#### Bloque 3: Reportes e Incidencias (`HU35/36`, `HU37`) — **PENDIENTE**
-- [ ] Dominio, entidades JPA, repositorios y mappers para `CategoriaReporte`, `EstadoReporte`, `ReporteIncidencia` y `ReporteSeguimiento`.
-- [ ] `POST /reportes` (`multipart/form-data`): subida de evidencias vía `DigitalDocumentService` (`5: EVIDENCIA_REPORTE`) y notificación `REPORTE_RECIBIDO` (`8`) a reportante y administradores.
-- [ ] Endpoints Admin `HU37`: `GET /admin/reportes`, `GET /admin/reportes/{uuid}`, `PATCH /admin/reportes/{uuid}/gestionar` (seguimiento, notificación `9` y disparo opcional de `REPORTE_GRAVE_CONFIRMADO`).
-- [ ] Pruebas unitarias (`ReporteServiceTest`, `ReporteValidatorTest`).
+#### Bloque 3: Reportes e Incidencias (`HU35/36`, `HU37`) — **COMPLETADO**
+- [x] Dominio, entidades JPA, repositorios y mappers para `CategoriaReporte`, `EstadoReporte`, `ReporteIncidencia` y `ReporteSeguimiento` (más exposición en `/application-parameters`).
+- [x] `GET /reportes/solicitudes-disponibles` (combo de paseos reportables en estados `ACEPTADA`, `CANCELADA`, `EN_CURSO`, `FINALIZADA`) y `POST /reportes` (`multipart/form-data`): subida de evidencias vía `DigitalDocumentService` (`5: EVIDENCIA_REPORTE`) y notificación `REPORTE_RECIBIDO` (`8`) a reportante y administradores.
+- [x] Endpoints Admin `HU37`: `GET /admin/reportes`, `GET /admin/reportes/{uuid}`, `PATCH /admin/reportes/{uuid}/gestionar` (seguimiento, notificación `9` y disparo opcional de `REPORTE_GRAVE_CONFIRMADO`).
+- [x] Pruebas unitarias (`ReporteServiceTest`, `ReporteValidatorTest`).
 
 #### Bloque 4: Integración en `app-android-paseape` — **PENDIENTE**
 - [ ] Flujo de calificación/opinión en 2 pasos (`SCR_S3_05`), `SCR_S4_01` y `SCR_S4_02`.

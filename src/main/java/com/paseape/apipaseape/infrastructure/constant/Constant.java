@@ -408,4 +408,17 @@ public class Constant {
     public static final String MSJ_SANCION_LEVANTADA_EXITO = "Sanción levantada exitosamente";
     public static final String MSJ_SANCIONES_OBTENIDAS_EXITO = "Historial de sanciones obtenido exitosamente";
     public static final String MSJ_ESTADO_SANCIONES_OBTENIDO_EXITO = "Estado de sanciones y puntos obtenido exitosamente";
+
+    // REPORTES E INCIDENCIAS (HU35/36, HU37)
+    public static final int MAX_ARCHIVOS_EVIDENCIA_REPORTE = 5;
+    public static final String REFERENCIA_TIPO_REPORTE_INCIDENCIA = "REPORTE_INCIDENCIA";
+
+    public static final String TITULO_NOTIF_REPORTE_RECIBIDO_USUARIO = "Hemos recibido tu reporte";
+    public static final String TITULO_NOTIF_REPORTE_RECIBIDO_ADMIN = "Nuevo reporte de incidencia registrado";
+    public static final String TITULO_NOTIF_REPORTE_ACTUALIZADO = "Actualización sobre tu reporte";
+
+    public static final String MSJ_REPORTE_REGISTRADO_EXITO = "Reporte registrado exitosamente";
+    public static final String MSJ_REPORTES_OBTENIDOS_EXITO = "Reportes obtenidos exitosamente";
+    public static final String MSJ_REPORTE_DETALLE_OBTENIDO_EXITO = "Detalle del reporte obtenido exitosamente";
+    public static final String MSJ_REPORTE_GESTIONADO_EXITO = "Reporte gestionado exitosamente";
 }
