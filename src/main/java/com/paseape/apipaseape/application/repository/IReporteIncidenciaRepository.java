@@ -22,5 +22,11 @@ public interface IReporteIncidenciaRepository {
             Pageable pageable
     );
 
+    Page<ReporteIncidencia> findByUsuarioReportanteIdPaginado(
+            Long usuarioReportanteId,
+            Integer estadoId,
+            Pageable pageable
+    );
+
     long countByCodigoReportePrefix(String prefix);
 }

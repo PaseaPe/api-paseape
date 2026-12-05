@@ -421,4 +421,12 @@ public class Constant {
     public static final String MSJ_REPORTES_OBTENIDOS_EXITO = "Reportes obtenidos exitosamente";
     public static final String MSJ_REPORTE_DETALLE_OBTENIDO_EXITO = "Detalle del reporte obtenido exitosamente";
     public static final String MSJ_REPORTE_GESTIONADO_EXITO = "Reporte gestionado exitosamente";
+
+    // APPLICATION PARAMETER / CODIGO ADMINISTRADOR
+    public static final String APP_PARAM_ADMIN_CODE = "admin_code";
+    public static final int MIN_LONGITUD_CODIGO_ADMIN = 6;
+    public static final int MAX_LONGITUD_CODIGO_ADMIN = 100;
+    public static final String MSJ_CODIGO_ADMIN_VALIDO = "Código de administrador validado exitosamente";
+    public static final String MSJ_CODIGO_ADMIN_OBTENIDO = "Código de administrador obtenido exitosamente";
+    public static final String MSJ_CODIGO_ADMIN_ACTUALIZADO = "Código de administrador actualizado exitosamente";
 }

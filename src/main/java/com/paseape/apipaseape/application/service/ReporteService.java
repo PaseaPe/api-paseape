@@ -213,6 +213,62 @@ public class ReporteService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponseDto<ReporteResumenResDto> listarMisReportes(
+            String userEmail,
+            Integer estadoId,
+            int page,
+            int size
+    ) throws BadRequestException {
+        Usuario usuario = usuarioRepository.findByCorreo(userEmail.trim().toLowerCase());
+        if (usuario == null) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR98, "No se encontró el usuario autenticado.");
+        }
+
+        Page<ReporteIncidencia> pageResult = reporteIncidenciaRepository.findByUsuarioReportanteIdPaginado(
+                usuario.getId(), estadoId, PageRequest.of(page, size)
+        );
+        List<ReporteResumenResDto> items = pageResult.getContent().stream()
+                .map(this::toResumenResDtoLima)
+                .toList();
+
+        return PageResponseDto.<ReporteResumenResDto>builder()
+                .items(items)
+                .page(pageResult.getNumber())
+                .size(pageResult.getSize())
+                .totalElements(pageResult.getTotalElements())
+                .totalPages(pageResult.getTotalPages())
+                .isFirst(pageResult.isFirst())
+                .isLast(pageResult.isLast())
+                .hasNext(pageResult.hasNext())
+                .hasPrevious(pageResult.hasPrevious())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public ReporteDetalleResDto obtenerMiDetalleReporte(String userEmail, String reporteUuid) throws BadRequestException {
+        Usuario usuario = usuarioRepository.findByCorreo(userEmail.trim().toLowerCase());
+        if (usuario == null) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR98, "No se encontró el usuario autenticado.");
+        }
+
+        ReporteIncidencia reporte = reporteIncidenciaRepository.findByUuid(reporteUuid.trim());
+        if (reporte == null) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR98, "No se encontró el reporte especificado.");
+        }
+        if (reporte.getUsuarioReportante() == null || !usuario.getId().equals(reporte.getUsuarioReportante().getId())) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR03, "No tiene permisos para ver este reporte.");
+        }
+
+        List<ReporteSeguimiento> seguimientosVisibles = reporteSeguimientoRepository
+                .findAllByReporteIncidenciaIdOrderByCreadoElAsc(reporte.getId())
+                .stream()
+                .filter(s -> Boolean.TRUE.equals(s.getVisibleUsuario()))
+                .toList();
+
+        return construirDetalleLima(reporte, seguimientosVisibles);
+    }
+
+    @Transactional(readOnly = true)
     public PageResponseDto<ReporteResumenResDto> listarReportesAdmin(
             Integer estadoId,
             Integer categoriaId,

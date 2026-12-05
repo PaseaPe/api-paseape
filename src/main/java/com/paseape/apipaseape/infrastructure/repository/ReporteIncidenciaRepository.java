@@ -62,6 +62,19 @@ public class ReporteIncidenciaRepository implements IReporteIncidenciaRepository
     }
 
     @Override
+    public Page<ReporteIncidencia> findByUsuarioReportanteIdPaginado(
+            Long usuarioReportanteId,
+            Integer estadoId,
+            Pageable pageable
+    ) {
+        if (usuarioReportanteId == null || pageable == null) {
+            return Page.empty();
+        }
+        return jpaRepository.findByUsuarioReportanteIdPaginado(usuarioReportanteId, estadoId, pageable)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public long countByCodigoReportePrefix(String prefix) {
         if (prefix == null || prefix.trim().isEmpty()) {
             return 0L;

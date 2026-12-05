@@ -33,12 +33,15 @@ public class AdministradorService {
     private final IUsuarioRepository usuarioRepository;
     private final IAdministradorDtoMapper administradorDtoMapper;
     private final PasswordEncoder passwordEncoder;
+    private final AdminCodigoService adminCodigoService;
 
     private static final String PREFIJO_FOLIO = "EMP-";
     private static final String FORMATO_FOLIO = "EMP-%05d";
 
     @Transactional(rollbackFor = Exception.class)
     public AdministradorResDto crearAdmin(CrearAdministradorReqDto reqDto) throws BadRequestException {
+        adminCodigoService.validarCodigoAdmin(reqDto.getCodigoAdmin());
+
         String normalizedEmail = reqDto.getCorreo().trim().toLowerCase();
 
         if (usuarioRepository.existsByCorreo(normalizedEmail)) {

@@ -132,6 +132,66 @@ public class ReporteValidator {
         return null;
     }
 
+    public ResponseDto<?> validateListarMisReportes(
+            String userEmail,
+            Integer estadoId,
+            int page,
+            int size
+    ) {
+        try {
+            validateUsuarioClienteOPaseadorActivo(userEmail);
+            if (estadoId != null && estadoId < 1) {
+                throw new BadRequestException("El parámetro estado_id debe ser positivo.");
+            }
+            if (page < 0) {
+                throw new BadRequestException("El parámetro page debe ser mayor o igual a 0.");
+            }
+            if (size < 1 || size > 50) {
+                throw new BadRequestException("El parámetro size debe estar entre 1 y 50.");
+            }
+        } catch (BadRequestException brex) {
+            return BuildErrorForValidation(
+                    brex.statusCode != null ? brex.statusCode : StatusCodes.Code400,
+                    brex.code != null ? brex.code : MessageCodes.ResponseCodeBR01,
+                    brex.getMessage()
+            );
+        }
+        return null;
+    }
+
+    public ResponseDto<?> validateObtenerMiDetalleReporte(String userEmail, String reporteUuid) {
+        try {
+            validateUsuarioClienteOPaseadorActivo(userEmail);
+            validateUuid(reporteUuid, "reporte");
+        } catch (BadRequestException brex) {
+            return BuildErrorForValidation(
+                    brex.statusCode != null ? brex.statusCode : StatusCodes.Code400,
+                    brex.code != null ? brex.code : MessageCodes.ResponseCodeBR01,
+                    brex.getMessage()
+            );
+        }
+        return null;
+    }
+
+    private void validateUsuarioClienteOPaseadorActivo(String userEmail) throws BadRequestException {
+        if (ObjectUtils.isEmpty(userEmail)) {
+            throw new BadRequestException(MessageCodes.ResponseCodeE01, "No se encontró una sesión activa autenticada.");
+        }
+        Usuario usuario = usuarioRepository.findByCorreo(userEmail.trim().toLowerCase());
+        if (usuario == null) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR98, "No se encontró el usuario autenticado.");
+        }
+        if (usuario.getUsuarioEstado() != null
+                && !Integer.valueOf(Constant.ID_ACTIVO).equals(usuario.getUsuarioEstado().getId())) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR04, "La cuenta de usuario no se encuentra activa.");
+        }
+        if (usuario.getTipoUsuario() == null
+                || (!Integer.valueOf(Constant.ID_CLIENTE).equals(usuario.getTipoUsuario().getId())
+                && !Integer.valueOf(Constant.ID_PASEADOR).equals(usuario.getTipoUsuario().getId()))) {
+            throw new BadRequestException(MessageCodes.ResponseCodeBR03, "Solo clientes y paseadores pueden consultar sus reportes.");
+        }
+    }
+
     public ResponseDto<?> validateListarReportesAdmin(
             String adminEmail,
             Integer estadoId,

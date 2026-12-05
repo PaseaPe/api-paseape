@@ -25,7 +25,9 @@ import com.paseape.apipaseape.infrastructure.constant.MessageCodes;
 import com.paseape.apipaseape.infrastructure.dto.request.GestionarReporteReqDto;
 import com.paseape.apipaseape.infrastructure.dto.request.RegistrarReporteReqDto;
 import com.paseape.apipaseape.infrastructure.dto.response.DocumentUrlResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.PageResponseDto;
 import com.paseape.apipaseape.infrastructure.dto.response.ReporteDetalleResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.ReporteResumenResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.SolicitudReportableResDto;
 import com.paseape.apipaseape.infrastructure.exception.BadRequestException;
 import com.paseape.apipaseape.infrastructure.mapper.dto.IReporteDtoMapper;
@@ -260,5 +262,63 @@ class ReporteServiceTest {
         assertEquals("Carlos Pérez", res.get(0).getContraparteNombre());
         assertTrue(res.get(0).getEtiquetaCombo().contains("PAS-PROG-202612-0001"));
         assertTrue(res.get(0).getEtiquetaCombo().contains("FINALIZADA"));
+    }
+
+    @Test
+    @DisplayName("listarMisReportes - Retorna página de reportes propios en hora Lima")
+    void testListarMisReportes() throws BadRequestException {
+        ReporteIncidencia reporte = ReporteIncidencia.builder()
+                .id(500L).uuid(UUID.randomUUID().toString()).codigoReporte("REP-202612-0001")
+                .usuarioReportante(clienteUsuario).usuarioReportado(paseadorUsuario)
+                .categoriaReporte(categoriaMaltrato).estadoReporte(estadoPendiente)
+                .titulo("Incidente").creadoEl(LocalDateTime.of(2026, 12, 2, 16, 0, 0))
+                .build();
+        org.springframework.data.domain.Page<ReporteIncidencia> page = new org.springframework.data.domain.PageImpl<>(List.of(reporte));
+
+        when(usuarioRepository.findByCorreo("cliente@paseape.com")).thenReturn(clienteUsuario);
+        when(reporteIncidenciaRepository.findByUsuarioReportanteIdPaginado(eq(10L), isNull(), any()))
+                .thenReturn(page);
+
+        PageResponseDto<ReporteResumenResDto> res = service.listarMisReportes("cliente@paseape.com", null, 0, 10);
+
+        assertEquals(1, res.getItems().size());
+        assertEquals("REP-202612-0001", res.getItems().get(0).getCodigoReporte());
+        assertEquals(LocalDateTime.of(2026, 12, 2, 11, 0, 0), res.getItems().get(0).getCreadoEl());
+    }
+
+    @Test
+    @DisplayName("obtenerMiDetalleReporte - Filtra seguimientos visibles y rechaza si pertenece a otro usuario")
+    void testObtenerMiDetalleReporte_SoloSeguimientosVisiblesYRechazaAjeno() throws BadRequestException {
+        ReporteIncidencia reporte = ReporteIncidencia.builder()
+                .id(500L).uuid(UUID.randomUUID().toString()).codigoReporte("REP-202612-0001")
+                .usuarioReportante(clienteUsuario).usuarioReportado(paseadorUsuario)
+                .categoriaReporte(categoriaMaltrato).estadoReporte(estadoResuelto)
+                .titulo("Incidente").descripcion("Detalle")
+                .creadoEl(LocalDateTime.of(2026, 12, 2, 16, 0, 0))
+                .build();
+
+        ReporteSeguimiento segInterno = ReporteSeguimiento.builder()
+                .uuid(UUID.randomUUID().toString()).administrador(admin)
+                .estadoNuevo(estadoResuelto).comentarioInterno("Nota interna oculta")
+                .visibleUsuario(false).creadoEl(LocalDateTime.of(2026, 12, 2, 17, 0, 0)).build();
+        ReporteSeguimiento segVisible = ReporteSeguimiento.builder()
+                .uuid(UUID.randomUUID().toString()).administrador(admin)
+                .estadoNuevo(estadoResuelto).comentarioInterno("Respuesta visible al usuario")
+                .visibleUsuario(true).creadoEl(LocalDateTime.of(2026, 12, 2, 18, 0, 0)).build();
+
+        when(usuarioRepository.findByCorreo("cliente@paseape.com")).thenReturn(clienteUsuario);
+        when(reporteIncidenciaRepository.findByUuid(reporte.getUuid())).thenReturn(reporte);
+        when(reporteSeguimientoRepository.findAllByReporteIncidenciaIdOrderByCreadoElAsc(500L))
+                .thenReturn(List.of(segInterno, segVisible));
+
+        ReporteDetalleResDto res = service.obtenerMiDetalleReporte("cliente@paseape.com", reporte.getUuid());
+
+        assertEquals(1, res.getSeguimientos().size());
+        assertEquals("Respuesta visible al usuario", res.getSeguimientos().get(0).getComentarioInterno());
+
+        when(usuarioRepository.findByCorreo("paseador@paseape.com")).thenReturn(paseadorUsuario);
+        BadRequestException ex = assertThrows(BadRequestException.class, () ->
+                service.obtenerMiDetalleReporte("paseador@paseape.com", reporte.getUuid()));
+        assertEquals(MessageCodes.ResponseCodeBR03, ex.code);
     }
 }

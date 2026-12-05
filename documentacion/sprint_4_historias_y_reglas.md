@@ -186,7 +186,10 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
 #### Diseño de Implementación Previsto
 * **Endpoints:**
   * *Base HU35/HU36 (combo previo de paseos reportables):* `GET /api-paseape/reportes/solicitudes-disponibles`: retorna los paseos del usuario autenticado (`CLIENTE` o `PASEADOR`) con paseador asignado en los estados `ACEPTADA` (`2`), `CANCELADA` (`4`), `EN_CURSO` (`5`) y `FINALIZADA` (`6`), ordenados por fecha descendente con `etiqueta_combo` (`codigo_reserva - fecha - estado`) y datos de la contraparte (`SolicitudReportableResDto`).
-  * *Base HU35/HU36 (creación por usuario):* `POST /api-paseape/reportes` (`multipart/form-data`): recibe los datos del reporte (`solicitud_paseo_uuid` opcional, `usuario_reportado_uuid` opcional, `categoria_reporte_id`, `titulo`, `descripcion`) junto con las fotos/capturas de evidencia en la misma petición. Si se adjuntan archivos, crea el `folder_digital_document`, los sube a OCI Object Storage y registra cada `digital_document` con tipo `5: EVIDENCIA_REPORTE`. En el frontend, el combo opcional de paseo relacionado consume `GET /reportes/solicitudes-disponibles`.
+  * *Base HU35/HU36 (creación por usuario):* `POST /api-paseape/reportes` (`multipart/form-data`): recibe la parte `data` como `String` JSON (`solicitud_paseo_uuid` opcional, `usuario_reportado_uuid` opcional, `categoria_reporte_id`, `titulo`, `descripcion`, deserializada con `ObjectMapper` para soportar `application/json`, `text/plain` o `application/octet-stream`) junto con las fotos/capturas en `evidencias` (máximo 5). Si se adjuntan archivos, crea el `folder_digital_document` (`FOLDER_<reporte_uuid>`), los sube a OCI Object Storage bajo `reporte/<reporte_uuid>/` y registra cada `digital_document` con tipo `5: EVIDENCIA_REPORTE`. En el frontend, el combo opcional de paseo relacionado consume `GET /reportes/solicitudes-disponibles`.
+  * *Base HU35/HU36 (consulta de reportes propios):*
+    * `GET /api-paseape/reportes?estado_id=&page=0&size=10`: lista paginada de los reportes generados por el usuario autenticado (`CLIENTE` o `PASEADOR`).
+    * `GET /api-paseape/reportes/{uuid}`: detalle de un reporte propio con evidencias y únicamente los seguimientos con `visible_usuario = true`.
   * *Notificación al crear reporte:* Al persistirse el reporte, se registra la notificación interna `REPORTE_RECIBIDO` (ID `8`) **tanto para el usuario reportante** (confirmación de recepción) **como para los administradores activos** (alerta operativa en bandeja).
   * *HU37 (gestión Admin — accesible desde el menú lateral vertical del botón hamburguesa):*
     * `GET /api-paseape/admin/reportes?estado_id=&categoria_id=&page=0&size=10`
@@ -203,7 +206,7 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
 ### E. HU40 – Bloquear cuentas que incumplan las normas
 * **Identificador:** HU40 | **Rol:** Administrador | **Estimación:** 1 día | **Prioridad:** 52 | **Puntos:** 2
 * **Dependencias:** HU35, HU37
-* **Estado:** **PENDIENTE**
+* **Estado:** **IMPLEMENTADO Y VERIFICADO**
 
 #### Criterios de Aceptación
 1. **Escenario 1 – Bloqueo de una cuenta:** Dado que el administrador identificó un incumplimiento, cuando seleccione bloquear una cuenta e indique el motivo (obligatorio), el sistema registra la sanción en `usuario_sancion`, actualiza `usuarios.usuario_estado_id` (`4: SUSPENDIDO` si es temporal o `5: BLOQUEADO` si es permanente) y registra la auditoría administrativa.
@@ -222,11 +225,15 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
   * `tipo_sancion = TEMPORAL` exige `duracion_horas > 0` (calculando `fecha_fin = fecha_inicio.plusHours(duracionHoras)` en UTC); `PERMANENTE` fija `fecha_fin = null`.
   * **Cancelación automática de paseos no iniciados:** Al aplicarse cualquier sanción (`TEMPORAL` o `PERMANENTE`, manual o automática), se cancelan automáticamente las solicitudes del usuario en estado `PENDIENTE` (`1`), `ACEPTADA` (`2`) y `SOLICITADA_BUSCANDO` (`8`), notificando a la contraparte sin generar penalidades en cascada.
   * **Bloqueo inmediato de sesión y protección de paseo `EN_CURSO` (`5`):** `JwtAuthenticationFilter` verifica `usuario_estado_id` en BD y bloquea con HTTP `403` si la cuenta pasó a `SUSPENDIDO` (`4`) o `BLOQUEADO` (`5`), salvo para `GET /mi-cuenta/estado-sanciones` (cuando está suspendido o con paseo en curso) y los endpoints estrictos del `{uuid}` de su paseo `EN_CURSO` (`/solicitudes/{uuid}`, `/recorrido`, `/ubicacion-actual`, `/ubicaciones`, `/finalizar`); al finalizar el paseo, la restricción aplica al 100%.
+  * **Respuesta en Login (`AuthService.loginLocal` / `authenticateWithGoogle` → `AuthResDto`):**
+    * Si el usuario está `SUSPENDIDO` (`4`) y **no** tiene paseos `EN_CURSO`, responde `200 OK` con `suspendido: true`, `motivoSuspension` y `fechaFinSuspension` (hora Lima) para que la app muestre la pantalla de suspensión directamente.
+    * Si está `SUSPENDIDO` (`4`) o `BLOQUEADO` (`5`) y **sí** tiene un paseo `EN_CURSO`, permite el ingreso (`suspendido: false`, `motivoSuspension: null`, `fechaFinSuspension: null`) sin exponer el UUID del paseo en `AuthResDto`.
+    * Si está `BLOQUEADO` (`5`) y **no** tiene paseos `EN_CURSO`, rechaza el login.
   * **Desbloqueo automático (`AppTaskScheduler`):** Tarea programada periódica (cada 5 minutos) que consulta `usuario_sancion` con `tipo_sancion = 'TEMPORAL'`, `activa = 1` y `fecha_fin <= UTC_NOW()`, marca `activa = 0` y restaura `usuarios.usuario_estado_id = 1 (ACTIVO)` si no tiene otras sanciones activas.
 
 ---
 
-## 5. Motor de Penalidades Automáticas y Casuísticas (Pendiente)
+## 5. Motor de Penalidades Automáticas y Casuísticas (Implementado)
 
 Implementado de forma desacoplada en `PenalidadService` y disparado desde `SolicitudPaseoService`, `ReporteService` y `AppTaskScheduler`:
 
@@ -234,7 +241,7 @@ Implementado de forma desacoplada en `PenalidadService` y disparado desde `Solic
 | :--- | :--- | :--- | :---: | :---: |
 | `CANCELACION_TARDIA_PASEADOR` | Paseador | Cancela `ACEPTADA` [2] con motivo atribuible al paseador y `< 2h` antes de `hora_inicio` (programado) o `> 3 min` tras `fecha_hora_aceptada` (inmediato) | **2** | 30 días |
 | `CANCELACION_TARDIA_CLIENTE` | Cliente | Cancela `ACEPTADA` [2] con motivo atribuible al cliente y `< 1h` antes de `hora_inicio` (programado) o `> 3 min` tras `fecha_hora_aceptada` (inmediato) | **1** | 30 días |
-| `NO_SHOW_PASEADOR` | Paseador | Job en `AppTaskScheduler`: `ACEPTADA` [2] sin `fecha_hora_inicio_real` tras `+15 min` de `hora_inicio` (programado) o `+25 min` de `fecha_hora_aceptada` (inmediato) | **3** | 30 días |
+| `NO_SHOW_PASEADOR` | Paseador | Job unificado en `AppTaskScheduler`: `ACEPTADA` [2] sin `fecha_hora_inicio_real` tras `+15 min` de `hora_inicio` / fecha pasada (programado) o `+25 min` de `fecha_hora_aceptada` (inmediato); pasa a `VENCIDA` [7] y notifica al cliente | **3** | 30 días |
 | `NO_SHOW_CLIENTE` | Cliente | El paseador cancela en `PATCH /paseador/solicitudes/{uuid}/cancelar` seleccionando el motivo de combo correspondiente a ausencia/no entrega de mascota del cliente (+15 min de espera) | **2** | 30 días |
 | `FINALIZACION_ANTICIPADA` | Paseador | En `finalizarPaseo` (HU28): `duracion_segundos < 80%` de `tipo_duracion_paseo.minutos * 60` | **2** | 30 días |
 | `TELEMETRIA_INSUFICIENTE` | Paseador | En `finalizarPaseo` (HU28): duración `>= 15 min` con `0` puntos GPS o distancia `< 50 m` | **1** | 30 días |
@@ -244,6 +251,8 @@ Implementado de forma desacoplada en `PenalidadService` y disparado desde `Solic
 * **Catálogo para Combo en App:** `GET /api-paseape/application-parameters` expondrá la lista de `tipo_motivo_cancelacion` activos (`id`, `uuid`, `descripcion`, `rol_aplicable`) para poblar el selector desplegable de cancelación tanto del cliente como del paseador.
 * **Contrato de Cancelación (`CancelarSolicitudReqDto`):** Los endpoints `PATCH /cliente/solicitudes/{uuid}/cancelar` y `PATCH /paseador/solicitudes/{uuid}/cancelar` reciben `motivo_cancelacion_id` (seleccionado del combo) junto con el campo de texto `motivo` (comentario explicativo).
 * **Evaluación de Penalidad por Responsabilidad:** `SolicitudPaseoService` inspecciona el `tipo_motivo_cancelacion` seleccionado para determinar si no aplica penalidad (fuerza mayor/sin culpa), si penaliza al usuario que cancela (`CANCELACION_TARDIA_*`) o si penaliza a la contraparte (ej. `NO_SHOW_CLIENTE` cuando el paseador cancela porque el cliente no entregó la mascota).
+* **Bandera de Pruebas (`EVALUAR_CANCELACION_TARDIA`):** Configurada en `application.properties` (`app.penalidades.evaluar-cancelacion-tardia=${EVALUAR_CANCELACION_TARDIA:true}`). En `true` (producción) valida las ventanas de tiempo (`esCancelacionTardia`); en `false` (pruebas) omite la espera de tiempo y aplica la penalidad de cancelación tardía inmediatamente.
+* **Expiración Unificada de Solicitudes (`AppTaskScheduler` → `expirarSolicitudesPendientesYAceptadasVencidas`):** Cada 5 minutos evalúa solicitudes sin inicio real en estado `PENDIENTE` (`1`) y `ACEPTADA` (`2`): las `PENDIENTE` cuya fecha/hora programada ya venció (en `America/Lima`) pasan a `VENCIDA` (`7`) y notifican al cliente **sin penalidad**; las `ACEPTADA` vencidas pasan a `VENCIDA` (`7`), notifican al cliente y aplican `NO_SHOW_PASEADOR` (`3` pts) al paseador.
 
 ### Reglas de Escalamiento Automático
 Al registrar una falta en `usuario_penalidad` (con idempotencia garantizada por `UNIQUE(solicitud_paseo_id, usuario_id, tipo_penalidad_id)`), `PenalidadService` suma los `puntos_aplicados` vigentes (`anulada = 0` y `fecha_expiracion_puntos > UTC_NOW()`):
@@ -264,6 +273,8 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | `GET` | `/calificaciones/paseador` | `PASEADOR` | HU34 | **IMPLEMENTADO** |
 | `GET` | `/calificaciones/paseadores/{uuid}` | Autenticado | HU34 | **IMPLEMENTADO** |
 | `GET` | `/reportes/solicitudes-disponibles` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
+| `GET` | `/reportes` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
+| `GET` | `/reportes/{uuid}` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
 | `POST` | `/reportes` | `CLIENTE`, `PASEADOR` | Base HU35/36 | **IMPLEMENTADO** |
 | `GET` | `/admin/reportes` | `ADMINISTRADOR` | HU37 | **IMPLEMENTADO** |
 | `GET` | `/admin/reportes/{uuid}` | `ADMINISTRADOR` | HU37 | **IMPLEMENTADO** |
@@ -272,6 +283,9 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 | `PATCH` | `/admin/sanciones/{uuid}/levantar` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
 | `GET` | `/admin/usuarios/{uuid}/sanciones` | `ADMINISTRADOR` | HU40 | **IMPLEMENTADO** |
 | `GET` | `/mi-cuenta/estado-sanciones` | `CLIENTE`, `PASEADOR` | Transparencia Puntaje | **IMPLEMENTADO** |
+| `POST` | `/admin/codigo/validar` | Público | Registro Admin (`V2.3.2`) | **IMPLEMENTADO** |
+| `GET` | `/admin/codigo` | `ADMINISTRADOR` | Gestión Código Admin (`V2.3.2`) | **IMPLEMENTADO** |
+| `PATCH` | `/admin/codigo` | `ADMINISTRADOR` | Gestión Código Admin (`V2.3.2`) | **IMPLEMENTADO** |
 
 ---
 
@@ -304,6 +318,7 @@ Todas las rutas operan bajo `/api-paseape` retornando `ResponseDto<T>`:
 #### Base BD, Catálogos y Diseño — **COMPLETADO**
 - [x] Migración `V2.3.0__sprint_4_reputacion_reportes_sanciones_schema.sql`.
 - [x] Migración `V2.3.1__tipo_motivo_cancelacion_schema.sql`.
+- [x] Migración `V2.3.2__application_parameter_schema.sql` (tabla `application_parameter` con `admin_code` = `admin123456` y validación obligatoria de `codigo_admin` en `POST /admin/administradores`).
 - [x] Mantenedor administrativo de catálogos (`HU41`–`HU44`).
 - [x] Diseño UI/UX en Figma (página `04. Sprint 4` + actualización de `SCR_S3_05`, `SCR_S3_02`, `SCR_C2` y drawer vertical Admin).
 

@@ -49,5 +49,25 @@ public interface IJpaReporteIncidenciaRepository extends JpaRepository<ReporteIn
             Pageable pageable
     );
 
+    @Query(
+            value = "SELECT r FROM ReporteIncidenciaEntity r " +
+                    "JOIN FETCH r.categoriaReporte " +
+                    "JOIN FETCH r.estadoReporte " +
+                    "JOIN FETCH r.usuarioReportante " +
+                    "LEFT JOIN FETCH r.usuarioReportado " +
+                    "LEFT JOIN FETCH r.solicitudPaseo " +
+                    "WHERE r.usuarioReportante.id = :usuarioReportanteId " +
+                    "AND (:estadoId IS NULL OR r.estadoReporte.id = :estadoId) " +
+                    "ORDER BY r.creadoEl DESC",
+            countQuery = "SELECT COUNT(r) FROM ReporteIncidenciaEntity r " +
+                    "WHERE r.usuarioReportante.id = :usuarioReportanteId " +
+                    "AND (:estadoId IS NULL OR r.estadoReporte.id = :estadoId)"
+    )
+    Page<ReporteIncidenciaEntity> findByUsuarioReportanteIdPaginado(
+            @Param("usuarioReportanteId") Long usuarioReportanteId,
+            @Param("estadoId") Integer estadoId,
+            Pageable pageable
+    );
+
     long countByCodigoReporteStartingWith(String prefix);
 }

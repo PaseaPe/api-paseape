@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/application-parameters/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/admin/administradores").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/admin/codigo/validar").permitAll()
                         .requestMatchers("/admin/**").authenticated()
                         .anyRequest().authenticated()
                 )
