@@ -1329,72 +1329,127 @@ public class SolicitudPaseoService {
 
     @Transactional(rollbackFor = Exception.class)
     public int procesarNoShowPaseadores() {
-        List<SolicitudPaseo> pendientes = solicitudPaseoRepository.findSolicitudesAceptadasSinInicioReal(
-                Constant.ID_ESTADO_SOLICITUD_ACEPTADA
+        return expirarSolicitudesPendientesYAceptadasVencidas();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public int expirarSolicitudesPendientesYAceptadasVencidas() {
+        List<SolicitudPaseo> candidatas = solicitudPaseoRepository.findSolicitudesSinInicioRealByEstados(
+                List.of(Constant.ID_ESTADO_SOLICITUD_PENDIENTE, Constant.ID_ESTADO_SOLICITUD_ACEPTADA)
         );
-        if (pendientes.isEmpty()) {
+        if (candidatas.isEmpty()) {
             return 0;
         }
 
         LocalDateTime ahoraUtc = LocalDateTime.now(ZoneOffset.UTC);
+        ZoneId zonaLima = ZoneId.of(Constant.ZONE_ID_LIMA);
+        LocalDateTime ahoraLima = ahoraUtc.atZone(ZoneOffset.UTC).withZoneSameInstant(zonaLima).toLocalDateTime();
+        LocalDate hoyLima = ahoraLima.toLocalDate();
         int procesadas = 0;
 
-        for (SolicitudPaseo solicitud : pendientes) {
-            boolean esNoShow = false;
+        for (SolicitudPaseo solicitud : candidatas) {
+            if (solicitud.getSolicitudPaseoEstado() == null || solicitud.getSolicitudPaseoEstado().getId() == null) {
+                continue;
+            }
+            int estadoId = solicitud.getSolicitudPaseoEstado().getId();
             boolean esInmediato = solicitud.getTipoModalidadPaseo() != null
                     && Integer.valueOf(Constant.ID_MODALIDAD_INMEDIATO).equals(solicitud.getTipoModalidadPaseo().getId());
 
-            if (esInmediato) {
-                if (solicitud.getFechaHoraAceptada() != null
-                        && ahoraUtc.isAfter(solicitud.getFechaHoraAceptada().plusMinutes(25))) {
-                    esNoShow = true;
+            if (estadoId == Constant.ID_ESTADO_SOLICITUD_PENDIENTE) {
+                boolean vencidaPendiente = false;
+                if (solicitud.getFechaProgramada() != null && solicitud.getFechaProgramada().isBefore(hoyLima)) {
+                    vencidaPendiente = true;
+                } else if (solicitud.getFechaProgramada() != null
+                        && solicitud.getBloqueHorario() != null
+                        && solicitud.getBloqueHorario().getHoraInicio() != null) {
+                    LocalDateTime inicioProgramadoLima = solicitud.getFechaProgramada()
+                            .atTime(solicitud.getBloqueHorario().getHoraInicio());
+                    if (!ahoraLima.isBefore(inicioProgramadoLima)) {
+                        vencidaPendiente = true;
+                    }
                 }
-            } else if (solicitud.getFechaProgramada() != null
-                    && solicitud.getBloqueHorario() != null
-                    && solicitud.getBloqueHorario().getHoraInicio() != null) {
-                LocalDateTime inicioProgramadoUtc = solicitud.getFechaProgramada()
-                        .atTime(solicitud.getBloqueHorario().getHoraInicio())
-                        .atZone(ZoneId.of("America/Lima"))
-                        .withZoneSameInstant(ZoneOffset.UTC)
-                        .toLocalDateTime();
-                if (ahoraUtc.isAfter(inicioProgramadoUtc.plusMinutes(15))) {
-                    esNoShow = true;
+                if (!vencidaPendiente) {
+                    continue;
                 }
-            }
 
-            if (!esNoShow) {
+                solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_VENCIDA));
+                solicitud.setMotivoRechazoCancelacion("Solicitud vencida automáticamente al superar la fecha y hora programada sin confirmación.");
+                SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+                if (guardada.getCliente() != null && guardada.getCliente().getUsuario() != null) {
+                    Notificacion notifCliente = Notificacion.builder()
+                            .uuid(UUID.randomUUID().toString())
+                            .destinatarioUsuario(guardada.getCliente().getUsuario())
+                            .tipoNotificacion(new TipoNotificacion(Constant.ID_TIPO_NOTIFICACION_SOLICITUD_CANCELADA))
+                            .titulo("Tu solicitud de paseo ha vencido")
+                            .mensaje("La solicitud " + guardada.getCodigoReserva() + " venció automáticamente porque superó su hora programada sin ser confirmada.")
+                            .referenciaId(guardada.getId())
+                            .referenciaTipo(Constant.REFERENCIA_TIPO_SOLICITUD_PASEO)
+                            .leido(false)
+                            .estado(Constant.ESTADO_LOGICO_ACTIVO)
+                            .build();
+                    notificacionRepository.save(notifCliente);
+                }
+                procesadas++;
                 continue;
             }
 
-            solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_CANCELADA));
-            solicitud.setMotivoRechazoCancelacion("Cancelado automáticamente por inasistencia del paseador (no-show).");
-            SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+            if (estadoId == Constant.ID_ESTADO_SOLICITUD_ACEPTADA) {
+                boolean esNoShow = false;
+                if (esInmediato) {
+                    if (solicitud.getFechaHoraAceptada() != null
+                            && ahoraUtc.isAfter(solicitud.getFechaHoraAceptada().plusMinutes(25))) {
+                        esNoShow = true;
+                    }
+                } else if (solicitud.getFechaProgramada() != null && solicitud.getFechaProgramada().isBefore(hoyLima)) {
+                    esNoShow = true;
+                } else if (solicitud.getFechaProgramada() != null
+                        && solicitud.getBloqueHorario() != null
+                        && solicitud.getBloqueHorario().getHoraInicio() != null) {
+                    LocalDateTime inicioProgramadoUtc = solicitud.getFechaProgramada()
+                            .atTime(solicitud.getBloqueHorario().getHoraInicio())
+                            .atZone(zonaLima)
+                            .withZoneSameInstant(ZoneOffset.UTC)
+                            .toLocalDateTime();
+                    if (ahoraUtc.isAfter(inicioProgramadoUtc.plusMinutes(15))) {
+                        esNoShow = true;
+                    }
+                }
 
-            if (guardada.getCliente() != null && guardada.getCliente().getUsuario() != null) {
-                Notificacion notifCliente = Notificacion.builder()
-                        .uuid(UUID.randomUUID().toString())
-                        .destinatarioUsuario(guardada.getCliente().getUsuario())
-                        .tipoNotificacion(new TipoNotificacion(Constant.ID_TIPO_NOTIFICACION_SOLICITUD_CANCELADA))
-                        .titulo(Constant.TITULO_NOTIF_SOLICITUD_CANCELADA_PASEADOR)
-                        .mensaje("El paseo " + guardada.getCodigoReserva() + " fue cancelado automáticamente porque el paseador no inició el servicio dentro del tiempo de tolerancia.")
-                        .referenciaId(guardada.getId())
-                        .referenciaTipo(Constant.REFERENCIA_TIPO_SOLICITUD_PASEO)
-                        .leido(false)
-                        .estado(Constant.ESTADO_LOGICO_ACTIVO)
-                        .build();
-                notificacionRepository.save(notifCliente);
-            }
+                if (!esNoShow) {
+                    continue;
+                }
 
-            if (guardada.getPaseador() != null && guardada.getPaseador().getUsuario() != null) {
-                penalidadService.registrarPenalidad(
-                        guardada.getPaseador().getUsuario(),
-                        Constant.COD_PENALIDAD_NO_SHOW_PASEADOR,
-                        guardada,
-                        Constant.ORIGEN_DETECCION_SCHEDULER,
-                        "No inició el paseo dentro de la ventana de tolerancia."
-                );
+                solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_VENCIDA));
+                solicitud.setMotivoRechazoCancelacion("Vencido automáticamente por inasistencia del paseador (no-show).");
+                SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+                if (guardada.getCliente() != null && guardada.getCliente().getUsuario() != null) {
+                    Notificacion notifCliente = Notificacion.builder()
+                            .uuid(UUID.randomUUID().toString())
+                            .destinatarioUsuario(guardada.getCliente().getUsuario())
+                            .tipoNotificacion(new TipoNotificacion(Constant.ID_TIPO_NOTIFICACION_SOLICITUD_CANCELADA))
+                            .titulo("Tu paseo ha vencido por inasistencia del paseador")
+                            .mensaje("El paseo " + guardada.getCodigoReserva() + " venció automáticamente porque el paseador no inició el servicio dentro del tiempo de tolerancia.")
+                            .referenciaId(guardada.getId())
+                            .referenciaTipo(Constant.REFERENCIA_TIPO_SOLICITUD_PASEO)
+                            .leido(false)
+                            .estado(Constant.ESTADO_LOGICO_ACTIVO)
+                            .build();
+                    notificacionRepository.save(notifCliente);
+                }
+
+                if (guardada.getPaseador() != null && guardada.getPaseador().getUsuario() != null) {
+                    penalidadService.registrarPenalidad(
+                            guardada.getPaseador().getUsuario(),
+                            Constant.COD_PENALIDAD_NO_SHOW_PASEADOR,
+                            guardada,
+                            Constant.ORIGEN_DETECCION_SCHEDULER,
+                            "No inició el paseo dentro de la ventana de tolerancia."
+                    );
+                }
+                procesadas++;
             }
-            procesadas++;
         }
         return procesadas;
     }

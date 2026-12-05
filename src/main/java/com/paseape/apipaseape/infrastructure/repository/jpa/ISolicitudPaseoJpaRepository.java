@@ -206,6 +206,18 @@ public interface ISolicitudPaseoJpaRepository extends JpaRepository<SolicitudPas
 
     @Query("SELECT s FROM SolicitudPaseoEntity s " +
             "JOIN FETCH s.solicitudPaseoEstado " +
+            "LEFT JOIN FETCH s.paseador p " +
+            "LEFT JOIN FETCH p.usuario " +
+            "LEFT JOIN FETCH s.cliente c " +
+            "LEFT JOIN FETCH c.usuario " +
+            "LEFT JOIN FETCH s.bloqueHorario " +
+            "LEFT JOIN FETCH s.tipoModalidadPaseo " +
+            "WHERE s.solicitudPaseoEstado.id IN :estadosIds " +
+            "AND s.fechaHoraInicioReal IS NULL")
+    List<SolicitudPaseoEntity> findSolicitudesSinInicioRealByEstados(@Param("estadosIds") List<Integer> estadosIds);
+
+    @Query("SELECT s FROM SolicitudPaseoEntity s " +
+            "JOIN FETCH s.solicitudPaseoEstado " +
             "JOIN FETCH s.cliente c " +
             "JOIN FETCH c.usuario " +
             "JOIN FETCH s.paseador p " +

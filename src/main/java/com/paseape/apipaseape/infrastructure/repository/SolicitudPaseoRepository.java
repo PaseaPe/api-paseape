@@ -205,7 +205,15 @@ public class SolicitudPaseoRepository implements ISolicitudPaseoRepository {
         if (estadoAceptadaId == null) {
             return List.of();
         }
-        return jpaRepository.findSolicitudesAceptadasSinInicioReal(estadoAceptadaId)
+        return findSolicitudesSinInicioRealByEstados(List.of(estadoAceptadaId));
+    }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesSinInicioRealByEstados(List<Integer> estadosIds) {
+        if (estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findSolicitudesSinInicioRealByEstados(estadosIds)
                 .stream()
                 .map(mapper::toDomain)
                 .toList();

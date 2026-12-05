@@ -85,21 +85,21 @@ public class AppTaskScheduler {
     }
 
     /**
-     * TAREA 4: Detección automática de inasistencia del paseador (NO_SHOW_PASEADOR).
+     * TAREA 4: Expiración automática de paseos PENDIENTE y ACEPTADA vencidos (con NO_SHOW_PASEADOR para ACEPTADA).
      * Se ejecuta cada 5 minutos (300,000 ms).
      */
     @Scheduled(
-            initialDelayString = "${app.scheduler.no-show-paseador.initial-delay-ms:60000}",
-            fixedRateString = "${app.scheduler.no-show-paseador.interval-ms:300000}"
+            initialDelayString = "${app.scheduler.paseos-vencidos.initial-delay-ms:60000}",
+            fixedRateString = "${app.scheduler.paseos-vencidos.interval-ms:300000}"
     )
-    public void procesarNoShowPaseadores() {
+    public void expirarSolicitudesPendientesYAceptadasVencidas() {
         try {
-            int totalNoShow = solicitudPaseoService.procesarNoShowPaseadores();
-            if (totalNoShow > 0) {
-                log.info("[SCHEDULER] Se procesaron {} solicitudes por NO_SHOW_PASEADOR.", totalNoShow);
+            int totalVencidas = solicitudPaseoService.expirarSolicitudesPendientesYAceptadasVencidas();
+            if (totalVencidas > 0) {
+                log.info("[SCHEDULER] Se marcaron {} solicitudes PENDIENTE/ACEPTADA como VENCIDAS.", totalVencidas);
             }
         } catch (Exception ex) {
-            log.error("[SCHEDULER] Error al procesar NO_SHOW_PASEADOR: {}", ex.getMessage(), ex);
+            log.error("[SCHEDULER] Error al expirar solicitudes PENDIENTE/ACEPTADA vencidas: {}", ex.getMessage(), ex);
         }
     }
 }

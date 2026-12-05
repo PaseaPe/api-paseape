@@ -47,6 +47,8 @@ public interface ISolicitudPaseoRepository {
 
     List<SolicitudPaseo> findSolicitudesAceptadasSinInicioReal(Integer estadoAceptadaId);
 
+    List<SolicitudPaseo> findSolicitudesSinInicioRealByEstados(List<Integer> estadosIds);
+
     List<SolicitudPaseo> findSolicitudesReportablesByUsuarioId(Long usuarioId, List<Integer> estadosIds);
 
     List<SolicitudPaseo> findByUsuarioIdAndEstados(Long usuarioId, List<Integer> estadosIds);
