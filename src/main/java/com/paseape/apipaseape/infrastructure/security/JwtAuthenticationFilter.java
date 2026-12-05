@@ -1,5 +1,6 @@
 package com.paseape.apipaseape.infrastructure.security;
 
+import com.paseape.apipaseape.application.repository.ISolicitudPaseoRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.domain.entity.Usuario;
 import com.paseape.apipaseape.infrastructure.constant.Constant;
@@ -21,6 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 
 @Slf4j
 @Component
@@ -29,6 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final IUsuarioRepository usuarioRepository;
+    private final ISolicitudPaseoRepository solicitudPaseoRepository;
 
     @Override
     protected void doFilterInternal(
@@ -50,17 +53,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Usuario usuario = usuarioRepository.findByCorreo(normalizedEmail);
                 if (usuario != null && usuario.getUsuarioEstado() != null) {
                     int estadoId = usuario.getUsuarioEstado().getId();
-                    if (estadoId == Constant.ID_BLOQUEADO) {
-                        escribirErrorAcceso(response, "Tu cuenta se encuentra bloqueada permanentemente.");
-                        return;
-                    }
-                    if (estadoId == Constant.ID_SUSPENDIDO) {
-                        boolean esConsultaEstadoSanciones = "GET".equalsIgnoreCase(request.getMethod())
-                                && request.getRequestURI() != null
-                                && request.getRequestURI().endsWith("/mi-cuenta/estado-sanciones");
-                        if (!esConsultaEstadoSanciones) {
-                            escribirErrorAcceso(response, "Tu cuenta se encuentra suspendida temporalmente. Consulta el detalle en tu estado de sanciones.");
-                            return;
+                    if (estadoId == Constant.ID_BLOQUEADO || estadoId == Constant.ID_SUSPENDIDO) {
+                        String method = request.getMethod();
+                        String uri = request.getRequestURI();
+                        boolean esConsultaEstadoSanciones = "GET".equalsIgnoreCase(method)
+                                && uri != null
+                                && uri.endsWith("/mi-cuenta/estado-sanciones");
+
+                        if (estadoId == Constant.ID_SUSPENDIDO && esConsultaEstadoSanciones) {
+                            // Permitido consultar estado de sanciones cuando está suspendido
+                        } else {
+                            List<String> uuidsEnCurso = solicitudPaseoRepository.findUuidsEnCursoByUsuarioId(
+                                    usuario.getId(), Constant.ID_ESTADO_SOLICITUD_EN_CURSO);
+
+                            boolean permitidoConPaseoEnCurso = !uuidsEnCurso.isEmpty()
+                                    && (esConsultaEstadoSanciones || esEndpointPermitidoEnPaseoEnCurso(method, uri, uuidsEnCurso));
+
+                            if (!permitidoConPaseoEnCurso) {
+                                String msg = estadoId == Constant.ID_BLOQUEADO
+                                        ? "Tu cuenta se encuentra bloqueada permanentemente."
+                                        : "Tu cuenta se encuentra suspendida temporalmente. Consulta el detalle en tu estado de sanciones.";
+                                escribirErrorAcceso(response, msg);
+                                return;
+                            }
                         }
                     }
                 }
@@ -82,6 +97,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean esEndpointPermitidoEnPaseoEnCurso(String method, String uri, List<String> uuidsEnCurso) {
+        if (!StringUtils.hasText(uri) || uuidsEnCurso == null || uuidsEnCurso.isEmpty()) {
+            return false;
+        }
+        for (String uuid : uuidsEnCurso) {
+            if (!StringUtils.hasText(uuid)) {
+                continue;
+            }
+            if ("GET".equalsIgnoreCase(method) && (uri.endsWith("/solicitudes/" + uuid)
+                    || uri.endsWith("/solicitudes/" + uuid + "/recorrido")
+                    || uri.endsWith("/cliente/solicitudes/" + uuid + "/ubicacion-actual"))) {
+                return true;
+            }
+            if ("POST".equalsIgnoreCase(method) && uri.endsWith("/paseador/solicitudes/" + uuid + "/ubicaciones")) {
+                return true;
+            }
+            if ("PATCH".equalsIgnoreCase(method) && uri.endsWith("/paseador/solicitudes/" + uuid + "/finalizar")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void escribirErrorAcceso(HttpServletResponse response, String mensaje) throws IOException {

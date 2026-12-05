@@ -221,4 +221,23 @@ public class SolicitudPaseoRepository implements ISolicitudPaseoRepository {
                 .map(mapper::toDomain)
                 .toList();
     }
+
+    @Override
+    public List<SolicitudPaseo> findByUsuarioIdAndEstados(Long usuarioId, List<Integer> estadosIds) {
+        if (usuarioId == null || estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findByUsuarioIdAndEstados(usuarioId, estadosIds)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<String> findUuidsEnCursoByUsuarioId(Long usuarioId, Integer estadoEnCursoId) {
+        if (usuarioId == null || estadoEnCursoId == null) {
+            return List.of();
+        }
+        return jpaRepository.findUuidsEnCursoByUsuarioId(usuarioId, estadoEnCursoId);
+    }
 }

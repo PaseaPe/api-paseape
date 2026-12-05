@@ -2,11 +2,16 @@ package com.paseape.apipaseape.application.service;
 
 import com.paseape.apipaseape.application.repository.IAdministradorRepository;
 import com.paseape.apipaseape.application.repository.INotificacionRepository;
+import com.paseape.apipaseape.application.repository.ISolicitudPaseoRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioPenalidadRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioSancionRepository;
 import com.paseape.apipaseape.domain.entity.Administrador;
+import com.paseape.apipaseape.domain.entity.Cliente;
 import com.paseape.apipaseape.domain.entity.Notificacion;
+import com.paseape.apipaseape.domain.entity.Paseador;
+import com.paseape.apipaseape.domain.entity.SolicitudPaseo;
+import com.paseape.apipaseape.domain.entity.SolicitudPaseoEstado;
 import com.paseape.apipaseape.domain.entity.TipoPenalidad;
 import com.paseape.apipaseape.domain.entity.TipoUsuario;
 import com.paseape.apipaseape.domain.entity.Usuario;
@@ -51,6 +56,8 @@ class SancionServiceTest {
     private IAdministradorRepository administradorRepository;
     @Mock
     private INotificacionRepository notificacionRepository;
+    @Mock
+    private ISolicitudPaseoRepository solicitudPaseoRepository;
 
     private ISancionDtoMapper dtoMapper;
     private SancionService service;
@@ -68,6 +75,7 @@ class SancionServiceTest {
                 usuarioRepository,
                 administradorRepository,
                 notificacionRepository,
+                solicitudPaseoRepository,
                 dtoMapper
         );
 
@@ -208,6 +216,8 @@ class SancionServiceTest {
         when(usuarioPenalidadRepository.findVigentesByUsuarioId(eq(20L), any(LocalDateTime.class)))
                 .thenReturn(List.of(penalidad));
         when(usuarioSancionRepository.findActivasByUsuarioId(20L)).thenReturn(List.of());
+        when(solicitudPaseoRepository.findUuidsEnCursoByUsuarioId(20L, Constant.ID_ESTADO_SOLICITUD_EN_CURSO))
+                .thenReturn(List.of("uuid-paseo-en-curso"));
 
         EstadoSancionesCuentaResDto res = service.obtenerMiEstadoSanciones("paseador@paseape.com");
 
@@ -215,6 +225,44 @@ class SancionServiceTest {
         assertEquals(4, res.getUmbralSuspension24h());
         assertFalse(res.getTieneSancionActiva());
         assertEquals(1, res.getPenalidadesVigentes().size());
+        assertEquals("uuid-paseo-en-curso", res.getPaseoEnCursoUuid());
         assertEquals(MessageCodes.ResponseCodeS00, MessageCodes.ResponseCodeS00);
+    }
+
+    @Test
+    @DisplayName("aplicarSancionManual - Cancela paseos ACEPTADA/PENDIENTE/BUSCANDO y notifica a contraparte")
+    void testAplicarSancionManual_CancelaSolicitudesNoIniciadasYNotificaContraparte() throws BadRequestException {
+        Usuario clienteUsuario = Usuario.builder().id(99L).uuid(UUID.randomUUID().toString()).build();
+        SolicitudPaseo aceptada = SolicitudPaseo.builder()
+                .id(100L).uuid(UUID.randomUUID().toString()).codigoReserva("PAS-001")
+                .cliente(Cliente.builder().id(1L).usuario(clienteUsuario).build())
+                .paseador(Paseador.builder().id(2L).usuario(paseadorUsuario).build())
+                .solicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_ACEPTADA))
+                .build();
+
+        when(usuarioRepository.findByCorreo("admin@paseape.com")).thenReturn(adminUsuario);
+        when(administradorRepository.findByUsuarioId(1L)).thenReturn(admin);
+        when(usuarioRepository.findByUuid(paseadorUsuario.getUuid())).thenReturn(paseadorUsuario);
+        when(usuarioSancionRepository.save(any(UsuarioSancion.class))).thenAnswer(inv -> {
+            UsuarioSancion s = inv.getArgument(0);
+            s.setId(50L);
+            return s;
+        });
+        when(solicitudPaseoRepository.findByUsuarioIdAndEstados(eq(20L), anyList())).thenReturn(List.of(aceptada));
+        when(solicitudPaseoRepository.save(any(SolicitudPaseo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.aplicarSancionManual(
+                "admin@paseape.com",
+                paseadorUsuario.getUuid(),
+                RegistrarSancionReqDto.builder()
+                        .tipoSancion(Constant.TIPO_SANCION_TEMPORAL)
+                        .duracionHoras(24)
+                        .motivo("Incumplimiento reiterado en horarios de recojo.")
+                        .build()
+        );
+
+        assertEquals(Constant.ID_ESTADO_SOLICITUD_CANCELADA, aceptada.getSolicitudPaseoEstado().getId());
+        verify(solicitudPaseoRepository).save(aceptada);
+        verify(notificacionRepository, times(2)).save(any(Notificacion.class));
     }
 }

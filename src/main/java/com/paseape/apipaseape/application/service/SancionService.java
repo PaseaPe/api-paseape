@@ -2,11 +2,14 @@ package com.paseape.apipaseape.application.service;
 
 import com.paseape.apipaseape.application.repository.IAdministradorRepository;
 import com.paseape.apipaseape.application.repository.INotificacionRepository;
+import com.paseape.apipaseape.application.repository.ISolicitudPaseoRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioPenalidadRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioSancionRepository;
 import com.paseape.apipaseape.domain.entity.Administrador;
 import com.paseape.apipaseape.domain.entity.Notificacion;
+import com.paseape.apipaseape.domain.entity.SolicitudPaseo;
+import com.paseape.apipaseape.domain.entity.SolicitudPaseoEstado;
 import com.paseape.apipaseape.domain.entity.TipoNotificacion;
 import com.paseape.apipaseape.domain.entity.Usuario;
 import com.paseape.apipaseape.domain.entity.UsuarioEstado;
@@ -45,6 +48,7 @@ public class SancionService {
     private final IUsuarioRepository usuarioRepository;
     private final IAdministradorRepository administradorRepository;
     private final INotificacionRepository notificacionRepository;
+    private final ISolicitudPaseoRepository solicitudPaseoRepository;
     private final ISancionDtoMapper dtoMapper;
 
     private final Logger logger = LoggerFactory.getLogger(SancionService.class);
@@ -105,6 +109,7 @@ public class SancionService {
         usuarioRepository.save(objetivo);
 
         notificarSancionUsuario(adminUsuario, objetivo, guardada);
+        cancelarSolicitudesNoIniciadasPorSancion(objetivo);
         logger.info("Sanción manual {} ({}) aplicada al usuario {} por admin {}",
                 guardada.getUuid(), tipoSancion, objetivo.getUuid(), admin.getCodigoEmpleado());
 
@@ -156,6 +161,7 @@ public class SancionService {
         }
 
         notificarSancionUsuario(null, usuario, guardada);
+        cancelarSolicitudesNoIniciadasPorSancion(usuario);
 
         if (notificarAdminsBloqueo) {
             notificarAdminsEvaluarBloqueo(usuario, guardada);
@@ -275,6 +281,9 @@ public class SancionService {
                 .map(this::toPenalidadResDtoLima)
                 .toList();
 
+        List<String> paseosEnCurso = solicitudPaseoRepository.findUuidsEnCursoByUsuarioId(
+                usuario.getId(), Constant.ID_ESTADO_SOLICITUD_EN_CURSO);
+
         return EstadoSancionesCuentaResDto.builder()
                 .usuarioUuid(usuario.getUuid())
                 .estadoCuenta(estadoCuenta)
@@ -285,6 +294,8 @@ public class SancionService {
                 .tieneSancionActiva(sancionActiva != null)
                 .sancionActiva(sancionActiva != null ? toSancionResDtoLima(sancionActiva) : null)
                 .penalidadesVigentes(penalidadesDto)
+                .paseoEnCursoUuid(paseosEnCurso.isEmpty() ? null : paseosEnCurso.get(0))
+                .paseosEnCursoUuids(paseosEnCurso)
                 .mensajeEstado(mensajeEstado)
                 .build();
     }
@@ -317,6 +328,51 @@ public class SancionService {
             }
         }
         return totalDesbloqueadas;
+    }
+
+    private void cancelarSolicitudesNoIniciadasPorSancion(Usuario usuarioSancionado) {
+        if (usuarioSancionado == null) {
+            return;
+        }
+        List<Integer> estadosCancelables = List.of(
+                Constant.ID_ESTADO_SOLICITUD_PENDIENTE,
+                Constant.ID_ESTADO_SOLICITUD_ACEPTADA,
+                Constant.ID_ESTADO_SOLICITUD_BUSCANDO
+        );
+        List<SolicitudPaseo> pendientes = solicitudPaseoRepository.findByUsuarioIdAndEstados(
+                usuarioSancionado.getId(), estadosCancelables);
+
+        for (SolicitudPaseo solicitud : pendientes) {
+            solicitud.setSolicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_CANCELADA));
+            solicitud.setMotivoRechazoCancelacion("Cancelado automáticamente debido a sanción aplicada a la cuenta.");
+            SolicitudPaseo guardada = solicitudPaseoRepository.save(solicitud);
+
+            Usuario clienteUsuario = guardada.getCliente() != null ? guardada.getCliente().getUsuario() : null;
+            Usuario paseadorUsuario = guardada.getPaseador() != null ? guardada.getPaseador().getUsuario() : null;
+
+            Usuario contraparte = null;
+            if (clienteUsuario != null && !usuarioSancionado.getId().equals(clienteUsuario.getId())) {
+                contraparte = clienteUsuario;
+            } else if (paseadorUsuario != null && !usuarioSancionado.getId().equals(paseadorUsuario.getId())) {
+                contraparte = paseadorUsuario;
+            }
+
+            if (contraparte != null) {
+                Notificacion notif = Notificacion.builder()
+                        .uuid(UUID.randomUUID().toString())
+                        .remitenteUsuario(usuarioSancionado)
+                        .destinatarioUsuario(contraparte)
+                        .tipoNotificacion(new TipoNotificacion(Constant.ID_TIPO_NOTIFICACION_SOLICITUD_CANCELADA))
+                        .titulo("Paseo cancelado por suspensión de cuenta")
+                        .mensaje("El paseo " + guardada.getCodigoReserva() + " fue cancelado automáticamente porque la otra parte fue sancionada.")
+                        .referenciaId(guardada.getId())
+                        .referenciaTipo(Constant.REFERENCIA_TIPO_SOLICITUD_PASEO)
+                        .leido(false)
+                        .estado(Constant.ESTADO_LOGICO_ACTIVO)
+                        .build();
+                notificacionRepository.save(notif);
+            }
+        }
     }
 
     private void notificarSancionUsuario(Usuario remitente, Usuario destinatario, UsuarioSancion sancion) {

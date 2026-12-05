@@ -216,12 +216,12 @@ Migración Flyway creada en `src/main/resources/db/migration/V2.3.0__sprint_4_re
     * `PATCH /api-paseape/admin/sanciones/{uuid}/levantar` (levantamiento anticipado con `motivo_levantamiento`).
     * `GET /api-paseape/admin/usuarios/{uuid}/sanciones` (historial de sanciones y penalidades del usuario).
   * *Usuario autenticado (Cliente y Paseador — Transparencia de Cuenta):*
-    * `GET /api-paseape/mi-cuenta/estado-sanciones`: expone los puntos vigentes acumulados, el detalle de penalidades activas con su fecha de vencimiento y la sanción activa (si existe), junto al umbral vigente para alimentar la vista `SCR_S4_08_MiEstadoCuenta_SancionesPuntos` y el modal informativo amigable.
+    * `GET /api-paseape/mi-cuenta/estado-sanciones`: expone los puntos vigentes acumulados, el detalle de penalidades activas con su fecha de vencimiento, la sanción activa (si existe) y `paseo_en_curso_uuid` / `paseos_en_curso_uuids` (si tiene un paseo en curso), junto al umbral vigente para alimentar la vista `SCR_S4_08_MiEstadoCuenta_SancionesPuntos` y el modal informativo amigable.
 * **Reglas de Negocio (`SancionService` + `SancionValidator`):**
   * Solo `ADMINISTRADOR` activo puede sancionar; no puede sancionarse a sí mismo ni a un `superadmin`.
   * `tipo_sancion = TEMPORAL` exige `duracion_horas > 0` (calculando `fecha_fin = fecha_inicio.plusHours(duracionHoras)` en UTC); `PERMANENTE` fija `fecha_fin = null`.
-  * Evita duplicar sanciones activas del mismo tipo; al aplicar una sanción permanente, cierra sanciones temporales previas.
-  * **Bloqueo inmediato de sesión:** `JwtAuthenticationFilter` / `CustomUserDetailsService` debe verificar `usuario.getUsuarioEstado().getId() == Constant.ID_ACTIVO` en cada request autenticado (y en login) para rechazar con HTTP 401/403 si la cuenta pasó a `SUSPENDIDO` o `BLOQUEADO`.
+  * **Cancelación automática de paseos no iniciados:** Al aplicarse cualquier sanción (`TEMPORAL` o `PERMANENTE`, manual o automática), se cancelan automáticamente las solicitudes del usuario en estado `PENDIENTE` (`1`), `ACEPTADA` (`2`) y `SOLICITADA_BUSCANDO` (`8`), notificando a la contraparte sin generar penalidades en cascada.
+  * **Bloqueo inmediato de sesión y protección de paseo `EN_CURSO` (`5`):** `JwtAuthenticationFilter` verifica `usuario_estado_id` en BD y bloquea con HTTP `403` si la cuenta pasó a `SUSPENDIDO` (`4`) o `BLOQUEADO` (`5`), salvo para `GET /mi-cuenta/estado-sanciones` (cuando está suspendido o con paseo en curso) y los endpoints estrictos del `{uuid}` de su paseo `EN_CURSO` (`/solicitudes/{uuid}`, `/recorrido`, `/ubicacion-actual`, `/ubicaciones`, `/finalizar`); al finalizar el paseo, la restricción aplica al 100%.
   * **Desbloqueo automático (`AppTaskScheduler`):** Tarea programada periódica (cada 5 minutos) que consulta `usuario_sancion` con `tipo_sancion = 'TEMPORAL'`, `activa = 1` y `fecha_fin <= UTC_NOW()`, marca `activa = 0` y restaura `usuarios.usuario_estado_id = 1 (ACTIVO)` si no tiene otras sanciones activas.
 
 ---

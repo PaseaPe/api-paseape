@@ -27,5 +27,7 @@ public class EstadoSancionesCuentaResDto {
     private Boolean tieneSancionActiva;
     private UsuarioSancionResDto sancionActiva;
     private List<UsuarioPenalidadResDto> penalidadesVigentes;
+    private String paseoEnCursoUuid;
+    private List<String> paseosEnCursoUuids;
     private String mensajeEstado;
 }
