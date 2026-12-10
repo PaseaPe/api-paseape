@@ -24,4 +24,5 @@ public class CrearAdministradorReqDto {
     private String fotoPerfilUrl;
     private String areaDepartamento;
     private Integer superadmin;
+    private String codigoAdmin;
 }

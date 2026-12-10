@@ -146,6 +146,42 @@ public class DigitalDocumentService {
         return digitalDocumentRepository.findAllByFolderId(folderId);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public FolderDigitalDocument subirEvidenciasReporte(String reporteUuid, List<MultipartFile> files) throws BadRequestException {
+        if (files == null || files.stream().allMatch(f -> f == null || f.isEmpty())) {
+            return null;
+        }
+        FolderDigitalDocument folder = crearFolder("FOLDER_" + reporteUuid);
+        String carpeta = "reporte/" + reporteUuid;
+        for (MultipartFile file : files) {
+            if (file == null || file.isEmpty()) {
+                continue;
+            }
+            String objectName = storageService.uploadFile(carpeta, file);
+            registrarLimpiezaStorage(null, objectName);
+            digitalDocumentRepository.save(
+                    construirDocumento(folder, ID_DOC_EVIDENCIA_REPORTE, objectName, ArchivoMetadata.de(file)));
+        }
+        return folder;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DocumentUrlResDto> obtenerUrlsDocumentosPorFolder(Long folderId) {
+        if (folderId == null) {
+            return List.of();
+        }
+        List<DigitalDocument> docs = digitalDocumentRepository.findAllByFolderId(folderId);
+        List<DocumentUrlResDto> urls = new ArrayList<>();
+        for (DigitalDocument doc : docs) {
+            try {
+                urls.add(construirDocumentUrlResDto(doc));
+            } catch (Exception ex) {
+                log.warn("No se pudo generar URL para documento {}: {}", doc.getUuid(), ex.getMessage());
+            }
+        }
+        return urls;
+    }
+
     // ------------------------------------------------------------------
     // Búsquedas y validaciones
     // ------------------------------------------------------------------

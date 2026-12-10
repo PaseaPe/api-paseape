@@ -13,6 +13,7 @@ import com.paseape.apipaseape.application.repository.ISolicitudPaseoRepository;
 import com.paseape.apipaseape.application.repository.ISolicitudPaseoRecorridoRepository;
 import com.paseape.apipaseape.application.repository.ISolicitudPaseoUbicacionEnVivoRepository;
 import com.paseape.apipaseape.application.repository.ITipoDuracionPaseoRepository;
+import com.paseape.apipaseape.application.repository.ITipoMotivoCancelacionRepository;
 import com.paseape.apipaseape.application.repository.IUsuarioRepository;
 import com.paseape.apipaseape.domain.entity.BloqueHorario;
 import com.paseape.apipaseape.domain.entity.Cliente;
@@ -100,6 +101,10 @@ class SolicitudPaseoServiceTest {
     private ISolicitudPaseoUbicacionEnVivoDtoMapper solicitudPaseoUbicacionEnVivoDtoMapper;
     @Mock
     private ISolicitudPaseoRecorridoDtoMapper solicitudPaseoRecorridoDtoMapper;
+    @Mock
+    private PenalidadService penalidadService;
+    @Mock
+    private ITipoMotivoCancelacionRepository tipoMotivoCancelacionRepository;
 
     private ISolicitudPaseoDtoMapper solicitudPaseoDtoMapper;
     private SolicitudPaseoService service;
@@ -133,7 +138,9 @@ class SolicitudPaseoServiceTest {
                 solicitudPaseoUbicacionEnVivoRepository,
                 solicitudPaseoRecorridoRepository,
                 solicitudPaseoUbicacionEnVivoDtoMapper,
-                solicitudPaseoRecorridoDtoMapper
+                solicitudPaseoRecorridoDtoMapper,
+                penalidadService,
+                tipoMotivoCancelacionRepository
         );
 
         clienteUsuario = Usuario.builder()
@@ -1242,5 +1249,56 @@ class SolicitudPaseoServiceTest {
         assertEquals(LocalDateTime.of(2026, 11, 23, 21, 30, 0), dto.getCreadoEl());
         assertEquals(LocalDateTime.of(2026, 11, 23, 21, 35, 0), dto.getHoraVencimiento());
         assertEquals(fechaProgramada, dto.getFechaProgramada());
+    }
+
+    @Test
+    @DisplayName("expirarSolicitudesPendientesYAceptadasVencidas - Vence PENDIENTE sin penalidad y ACEPTADA con NO_SHOW_PASEADOR")
+    void testExpirarSolicitudesPendientesYAceptadasVencidas() {
+        LocalDate hoyLima = LocalDate.now(ZoneId.of(Constant.ZONE_ID_LIMA));
+        SolicitudPaseo pendienteVencida = SolicitudPaseo.builder()
+                .id(301L).uuid(UUID.randomUUID().toString()).codigoReserva("PAS-PROG-PEND")
+                .cliente(cliente).paseador(paseador)
+                .tipoModalidadPaseo(new TipoModalidadPaseo(Constant.ID_MODALIDAD_PROGRAMADO))
+                .solicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_PENDIENTE))
+                .fechaProgramada(hoyLima.minusDays(1))
+                .bloqueHorario(BloqueHorario.builder().horaInicio(LocalTime.of(10, 0)).build())
+                .build();
+
+        SolicitudPaseo aceptadaVencida = SolicitudPaseo.builder()
+                .id(302L).uuid(UUID.randomUUID().toString()).codigoReserva("PAS-PROG-ACEP")
+                .cliente(cliente).paseador(paseador)
+                .tipoModalidadPaseo(new TipoModalidadPaseo(Constant.ID_MODALIDAD_PROGRAMADO))
+                .solicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_ACEPTADA))
+                .fechaProgramada(hoyLima.minusDays(1))
+                .bloqueHorario(BloqueHorario.builder().horaInicio(LocalTime.of(11, 0)).build())
+                .build();
+
+        SolicitudPaseo pendienteFutura = SolicitudPaseo.builder()
+                .id(303L).uuid(UUID.randomUUID().toString()).codigoReserva("PAS-PROG-FUT")
+                .cliente(cliente).paseador(paseador)
+                .tipoModalidadPaseo(new TipoModalidadPaseo(Constant.ID_MODALIDAD_PROGRAMADO))
+                .solicitudPaseoEstado(new SolicitudPaseoEstado(Constant.ID_ESTADO_SOLICITUD_PENDIENTE))
+                .fechaProgramada(hoyLima.plusDays(2))
+                .bloqueHorario(BloqueHorario.builder().horaInicio(LocalTime.of(10, 0)).build())
+                .build();
+
+        when(solicitudPaseoRepository.findSolicitudesSinInicioRealByEstados(anyList()))
+                .thenReturn(List.of(pendienteVencida, aceptadaVencida, pendienteFutura));
+        when(solicitudPaseoRepository.save(any(SolicitudPaseo.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        int procesadas = service.expirarSolicitudesPendientesYAceptadasVencidas();
+
+        assertEquals(2, procesadas);
+        assertEquals(Constant.ID_ESTADO_SOLICITUD_VENCIDA, pendienteVencida.getSolicitudPaseoEstado().getId());
+        assertEquals(Constant.ID_ESTADO_SOLICITUD_VENCIDA, aceptadaVencida.getSolicitudPaseoEstado().getId());
+        assertEquals(Constant.ID_ESTADO_SOLICITUD_PENDIENTE, pendienteFutura.getSolicitudPaseoEstado().getId());
+        verify(notificacionRepository, times(2)).save(any(Notificacion.class));
+        verify(penalidadService, times(1)).registrarPenalidad(
+                eq(paseadorUsuario),
+                eq(Constant.COD_PENALIDAD_NO_SHOW_PASEADOR),
+                eq(aceptadaVencida),
+                eq(Constant.ORIGEN_DETECCION_SCHEDULER),
+                anyString()
+        );
     }
 }

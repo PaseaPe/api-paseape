@@ -52,6 +52,9 @@ public class AdminUsuarioValidator {
                 || request.getContrasena().length() > MAX_CONTRASENA_LENGTH) {
             return buildError("La contrasena debe contener entre " + MIN_CONTRASENA_LENGTH + " y " + MAX_CONTRASENA_LENGTH + " caracteres.");
         }
+        if (!StringUtils.hasText(request.getCodigoAdmin())) {
+            return buildError("El codigo de administrador es obligatorio.");
+        }
         if (StringUtils.hasText(request.getTelefono()) && request.getTelefono().trim().length() > MAX_TELEFONO_LENGTH) {
             return buildError("El telefono no debe superar 15 caracteres.");
         }

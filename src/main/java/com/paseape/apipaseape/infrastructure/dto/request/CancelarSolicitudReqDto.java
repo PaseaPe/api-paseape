@@ -16,5 +16,6 @@ import tools.jackson.databind.annotation.JsonNaming;
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public class CancelarSolicitudReqDto {
 
+    private Integer motivoCancelacionId;
     private String motivo;
 }

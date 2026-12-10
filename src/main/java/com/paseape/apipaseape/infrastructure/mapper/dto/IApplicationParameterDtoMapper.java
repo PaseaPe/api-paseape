@@ -5,8 +5,10 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 
 import com.paseape.apipaseape.domain.entity.BloqueHorario;
+import com.paseape.apipaseape.domain.entity.CategoriaReporte;
 import com.paseape.apipaseape.domain.entity.DiaSemana;
 import com.paseape.apipaseape.domain.entity.DistritoLima;
+import com.paseape.apipaseape.domain.entity.EstadoReporte;
 import com.paseape.apipaseape.domain.entity.SolicitudPaseoEstado;
 import com.paseape.apipaseape.domain.entity.TipoDocumento;
 import com.paseape.apipaseape.domain.entity.TipoDuracionPaseo;
@@ -14,14 +16,18 @@ import com.paseape.apipaseape.domain.entity.TipoGeneroMascota;
 import com.paseape.apipaseape.domain.entity.TipoMascota;
 import com.paseape.apipaseape.domain.entity.TipoMetodoPago;
 import com.paseape.apipaseape.domain.entity.TipoModalidadPaseo;
+import com.paseape.apipaseape.domain.entity.TipoMotivoCancelacion;
 import com.paseape.apipaseape.domain.entity.TipoNivelEnergia;
 import com.paseape.apipaseape.domain.entity.TipoNotificacion;
 import com.paseape.apipaseape.domain.entity.TipoRaza;
 import com.paseape.apipaseape.domain.entity.TipoTamanoMascota;
 import com.paseape.apipaseape.domain.entity.TipoUsuario;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.CatalogoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.CategoriaReporteItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.DistritoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.EstadoReporteItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoDocumentoItemResDto;
+import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoMotivoCancelacionItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoRazaItemResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.parameter.TipoTamanoMascotaItemResDto;
 
@@ -76,4 +82,13 @@ public interface IApplicationParameterDtoMapper {
 
     CatalogoItemResDto toCatalogoItemResDto(TipoNotificacion entity);
     List<CatalogoItemResDto> toTipoNotificacionDtoList(List<TipoNotificacion> entities);
+
+    TipoMotivoCancelacionItemResDto toTipoMotivoCancelacionItemResDto(TipoMotivoCancelacion entity);
+    List<TipoMotivoCancelacionItemResDto> toTipoMotivoCancelacionDtoList(List<TipoMotivoCancelacion> entities);
+
+    CategoriaReporteItemResDto toCategoriaReporteItemResDto(CategoriaReporte entity);
+    List<CategoriaReporteItemResDto> toCategoriaReporteDtoList(List<CategoriaReporte> entities);
+
+    EstadoReporteItemResDto toEstadoReporteItemResDto(EstadoReporte entity);
+    List<EstadoReporteItemResDto> toEstadoReporteDtoList(List<EstadoReporte> entities);
 }

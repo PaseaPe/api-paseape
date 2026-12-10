@@ -199,4 +199,53 @@ public class SolicitudPaseoRepository implements ISolicitudPaseoRepository {
         Page<SolicitudPaseoEntity> entities = jpaRepository.findByClienteIdAndEstadosPaginado(clienteId, estados, pageable);
         return entities.map(mapper::toDomain);
     }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesAceptadasSinInicioReal(Integer estadoAceptadaId) {
+        if (estadoAceptadaId == null) {
+            return List.of();
+        }
+        return findSolicitudesSinInicioRealByEstados(List.of(estadoAceptadaId));
+    }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesSinInicioRealByEstados(List<Integer> estadosIds) {
+        if (estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findSolicitudesSinInicioRealByEstados(estadosIds)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<SolicitudPaseo> findSolicitudesReportablesByUsuarioId(Long usuarioId, List<Integer> estadosIds) {
+        if (usuarioId == null || estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findSolicitudesReportablesByUsuarioId(usuarioId, estadosIds)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<SolicitudPaseo> findByUsuarioIdAndEstados(Long usuarioId, List<Integer> estadosIds) {
+        if (usuarioId == null || estadosIds == null || estadosIds.isEmpty()) {
+            return List.of();
+        }
+        return jpaRepository.findByUsuarioIdAndEstados(usuarioId, estadosIds)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<String> findUuidsEnCursoByUsuarioId(Long usuarioId, Integer estadoEnCursoId) {
+        if (usuarioId == null || estadoEnCursoId == null) {
+            return List.of();
+        }
+        return jpaRepository.findUuidsEnCursoByUsuarioId(usuarioId, estadoEnCursoId);
+    }
 }

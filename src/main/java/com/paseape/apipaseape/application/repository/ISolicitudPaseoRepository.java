@@ -44,4 +44,14 @@ public interface ISolicitudPaseoRepository {
     int expirarSolicitudesInmediatasVencidas(Integer modalidadInmediatoId, Integer estadoBuscandoId, Integer estadoVencidaId, LocalDateTime ahora);
 
     Page<SolicitudPaseo> findByClienteIdAndEstadosPaginado(Long clienteId, List<Integer> estados, Pageable pageable);
+
+    List<SolicitudPaseo> findSolicitudesAceptadasSinInicioReal(Integer estadoAceptadaId);
+
+    List<SolicitudPaseo> findSolicitudesSinInicioRealByEstados(List<Integer> estadosIds);
+
+    List<SolicitudPaseo> findSolicitudesReportablesByUsuarioId(Long usuarioId, List<Integer> estadosIds);
+
+    List<SolicitudPaseo> findByUsuarioIdAndEstados(Long usuarioId, List<Integer> estadosIds);
+
+    List<String> findUuidsEnCursoByUsuarioId(Long usuarioId, Integer estadoEnCursoId);
 }

@@ -1,6 +1,7 @@
 package com.paseape.apipaseape.infrastructure.scheduler;
 
 import com.paseape.apipaseape.application.service.HeartbeatApplicationService;
+import com.paseape.apipaseape.application.service.SancionService;
 import com.paseape.apipaseape.application.service.SolicitudPaseoService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -25,6 +26,7 @@ public class AppTaskScheduler {
 
     private final HeartbeatApplicationService heartbeatApplicationService;
     private final SolicitudPaseoService solicitudPaseoService;
+    private final SancionService sancionService;
 
     /**
      * TAREA 1: Heartbeat preventivo anti-hibernación (Aiven MySQL).
@@ -60,6 +62,44 @@ public class AppTaskScheduler {
             }
         } catch (Exception ex) {
             log.error("[SCHEDULER] Error al expirar solicitudes inmediatas vencidas: {}", ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * TAREA 3: Desbloqueo automático de sanciones temporales cuyo plazo ha vencido.
+     * Se ejecuta cada 5 minutos (300,000 ms).
+     */
+    @Scheduled(
+            initialDelayString = "${app.scheduler.sanciones-desbloqueo.initial-delay-ms:45000}",
+            fixedRateString = "${app.scheduler.sanciones-desbloqueo.interval-ms:300000}"
+    )
+    public void desbloquearSancionesTemporalesVencidas() {
+        try {
+            int totalDesbloqueadas = sancionService.desbloquearSancionesTemporalesVencidas();
+            if (totalDesbloqueadas > 0) {
+                log.info("[SCHEDULER] Se levantaron automáticamente {} sanciones temporales vencidas.", totalDesbloqueadas);
+            }
+        } catch (Exception ex) {
+            log.error("[SCHEDULER] Error al desbloquear sanciones temporales vencidas: {}", ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * TAREA 4: Expiración automática de paseos PENDIENTE y ACEPTADA vencidos (con NO_SHOW_PASEADOR para ACEPTADA).
+     * Se ejecuta cada 5 minutos (300,000 ms).
+     */
+    @Scheduled(
+            initialDelayString = "${app.scheduler.paseos-vencidos.initial-delay-ms:60000}",
+            fixedRateString = "${app.scheduler.paseos-vencidos.interval-ms:300000}"
+    )
+    public void expirarSolicitudesPendientesYAceptadasVencidas() {
+        try {
+            int totalVencidas = solicitudPaseoService.expirarSolicitudesPendientesYAceptadasVencidas();
+            if (totalVencidas > 0) {
+                log.info("[SCHEDULER] Se marcaron {} solicitudes PENDIENTE/ACEPTADA como VENCIDAS.", totalVencidas);
+            }
+        } catch (Exception ex) {
+            log.error("[SCHEDULER] Error al expirar solicitudes PENDIENTE/ACEPTADA vencidas: {}", ex.getMessage(), ex);
         }
     }
 }

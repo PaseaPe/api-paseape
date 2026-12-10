@@ -327,4 +327,106 @@ public class Constant {
     public static final String MSJ_RECORRIDO_OBTENIDO_EXITO = "Recorrido histórico del paseo obtenido exitosamente";
     public static final String MSJ_SOLICITUD_DETALLE_OBTENIDO = "Detalle de la solicitud de paseo obtenido exitosamente";
     public static final String MSJ_ERROR_PASEO_NO_ACTIVO_GPS = "No se puede registrar telemetría porque el paseo no se encuentra en curso.";
+
+    // =========================================================================
+    // SPRINT 4: DOCUMENTOS, NOTIFICACIONES, REPORTES, PENALIDADES Y CALIFICACIONES
+    // =========================================================================
+    public static final int ID_DOC_EVIDENCIA_REPORTE = 5;
+
+    public static final int ID_TIPO_NOTIFICACION_CALIFICACION_RECIBIDA = 7;
+    public static final int ID_TIPO_NOTIFICACION_REPORTE_RECIBIDO = 8;
+    public static final int ID_TIPO_NOTIFICACION_REPORTE_ACTUALIZADO = 9;
+    public static final int ID_TIPO_NOTIFICACION_PENALIDAD_APLICADA = 10;
+    public static final int ID_TIPO_NOTIFICACION_CUENTA_SANCIONADA = 11;
+
+    // CATEGORIA REPORTE
+    public static final int ID_CATEGORIA_REPORTE_MALTRATO = 1;
+    public static final int ID_CATEGORIA_REPORTE_HORARIO = 2;
+    public static final int ID_CATEGORIA_REPORTE_PASEO_INCOMPLETO = 3;
+    public static final int ID_CATEGORIA_REPORTE_COMPORTAMIENTO = 4;
+    public static final int ID_CATEGORIA_REPORTE_PAGO = 5;
+    public static final int ID_CATEGORIA_REPORTE_OTRO = 6;
+
+    // ESTADO REPORTE
+    public static final int ID_ESTADO_REPORTE_PENDIENTE = 1;
+    public static final int ID_ESTADO_REPORTE_EN_REVISION = 2;
+    public static final int ID_ESTADO_REPORTE_RESUELTO = 3;
+    public static final int ID_ESTADO_REPORTE_DESESTIMADO = 4;
+
+    // CODIGOS TIPO PENALIDAD
+    public static final String COD_PENALIDAD_CANCELACION_TARDIA_PASEADOR = "CANCELACION_TARDIA_PASEADOR";
+    public static final String COD_PENALIDAD_CANCELACION_TARDIA_CLIENTE = "CANCELACION_TARDIA_CLIENTE";
+    public static final String COD_PENALIDAD_NO_SHOW_PASEADOR = "NO_SHOW_PASEADOR";
+    public static final String COD_PENALIDAD_NO_SHOW_CLIENTE = "NO_SHOW_CLIENTE";
+    public static final String COD_PENALIDAD_FINALIZACION_ANTICIPADA = "FINALIZACION_ANTICIPADA";
+    public static final String COD_PENALIDAD_TELEMETRIA_INSUFICIENTE = "TELEMETRIA_INSUFICIENTE";
+    public static final String COD_PENALIDAD_REPORTE_GRAVE = "REPORTE_GRAVE_CONFIRMADO";
+
+    // CALIFICACIONES Y OPINIONES (HU32, HU33, HU34)
+    public static final int MIN_PUNTUACION_CALIFICACION = 1;
+    public static final int MAX_PUNTUACION_CALIFICACION = 5;
+    public static final int MIN_LONGITUD_OPINION = 5;
+    public static final int MAX_LONGITUD_OPINION = 1000;
+
+    public static final String TITULO_NOTIF_CALIFICACION_RECIBIDA = "¡Has recibido una nueva calificación!";
+    public static final String MSJ_CALIFICACION_REGISTRADA_EXITO = "Calificación registrada exitosamente";
+    public static final String MSJ_OPINION_REGISTRADA_EXITO = "Opinión registrada exitosamente";
+    public static final String MSJ_CALIFICACIONES_PASEADOR_OBTENIDAS = "Calificaciones del paseador obtenidas exitosamente";
+    public static final String MSJ_PASEADOR_SIN_CALIFICACIONES = "Aún no cuenta con calificaciones registradas.";
+    public static final String MSJ_PASEADOR_CON_CALIFICACIONES = "Resumen de calificaciones obtenido exitosamente.";
+
+    // SANCIONES Y PENALIDADES (HU40 + MOTOR DE PENALIDADES)
+    public static final String TIPO_SANCION_TEMPORAL = "TEMPORAL";
+    public static final String TIPO_SANCION_PERMANENTE = "PERMANENTE";
+
+    public static final String ORIGEN_SANCION_MANUAL_ADMIN = "MANUAL_ADMIN";
+    public static final String ORIGEN_SANCION_AUTOMATICO_PENALIDAD = "AUTOMATICO_PENALIDAD";
+
+    public static final String ORIGEN_DETECCION_CANCELACION = "CANCELACION";
+    public static final String ORIGEN_DETECCION_FINALIZACION = "FINALIZACION";
+    public static final String ORIGEN_DETECCION_SCHEDULER = "SCHEDULER";
+    public static final String ORIGEN_DETECCION_REPORTE = "REPORTE";
+
+    public static final int UMBRAL_PUNTOS_SUSPENSION_24H = 4;
+    public static final int HORAS_SUSPENSION_NIVEL_1 = 24;
+    public static final int UMBRAL_PUNTOS_SUSPENSION_7D = 7;
+    public static final int HORAS_SUSPENSION_NIVEL_2 = 168;
+    public static final int UMBRAL_PUNTOS_SUSPENSION_30D = 10;
+    public static final int HORAS_SUSPENSION_NIVEL_3 = 720;
+
+    public static final String ROL_APLICABLE_AMBOS = "AMBOS";
+    public static final String REFERENCIA_TIPO_USUARIO_SANCION = "USUARIO_SANCION";
+    public static final String REFERENCIA_TIPO_USUARIO_PENALIDAD = "USUARIO_PENALIDAD";
+
+    public static final String TITULO_NOTIF_PENALIDAD_APLICADA = "Has recibido una penalidad en tu cuenta";
+    public static final String TITULO_NOTIF_CUENTA_SUSPENDIDA = "Tu cuenta ha sido suspendida temporalmente";
+    public static final String TITULO_NOTIF_CUENTA_BLOQUEADA = "Tu cuenta ha sido bloqueada permanentemente";
+    public static final String TITULO_NOTIF_SANCION_LEVANTADA = "Tu sanción ha sido levantada";
+    public static final String TITULO_NOTIF_ALERTA_BLOQUEO_ADMIN = "Alerta de usuario con 10+ puntos de penalidad";
+
+    public static final String MSJ_SANCION_REGISTRADA_EXITO = "Sanción aplicada exitosamente";
+    public static final String MSJ_SANCION_LEVANTADA_EXITO = "Sanción levantada exitosamente";
+    public static final String MSJ_SANCIONES_OBTENIDAS_EXITO = "Historial de sanciones obtenido exitosamente";
+    public static final String MSJ_ESTADO_SANCIONES_OBTENIDO_EXITO = "Estado de sanciones y puntos obtenido exitosamente";
+
+    // REPORTES E INCIDENCIAS (HU35/36, HU37)
+    public static final int MAX_ARCHIVOS_EVIDENCIA_REPORTE = 5;
+    public static final String REFERENCIA_TIPO_REPORTE_INCIDENCIA = "REPORTE_INCIDENCIA";
+
+    public static final String TITULO_NOTIF_REPORTE_RECIBIDO_USUARIO = "Hemos recibido tu reporte";
+    public static final String TITULO_NOTIF_REPORTE_RECIBIDO_ADMIN = "Nuevo reporte de incidencia registrado";
+    public static final String TITULO_NOTIF_REPORTE_ACTUALIZADO = "Actualización sobre tu reporte";
+
+    public static final String MSJ_REPORTE_REGISTRADO_EXITO = "Reporte registrado exitosamente";
+    public static final String MSJ_REPORTES_OBTENIDOS_EXITO = "Reportes obtenidos exitosamente";
+    public static final String MSJ_REPORTE_DETALLE_OBTENIDO_EXITO = "Detalle del reporte obtenido exitosamente";
+    public static final String MSJ_REPORTE_GESTIONADO_EXITO = "Reporte gestionado exitosamente";
+
+    // APPLICATION PARAMETER / CODIGO ADMINISTRADOR
+    public static final String APP_PARAM_ADMIN_CODE = "admin_code";
+    public static final int MIN_LONGITUD_CODIGO_ADMIN = 6;
+    public static final int MAX_LONGITUD_CODIGO_ADMIN = 100;
+    public static final String MSJ_CODIGO_ADMIN_VALIDO = "Código de administrador validado exitosamente";
+    public static final String MSJ_CODIGO_ADMIN_OBTENIDO = "Código de administrador obtenido exitosamente";
+    public static final String MSJ_CODIGO_ADMIN_ACTUALIZADO = "Código de administrador actualizado exitosamente";
 }
