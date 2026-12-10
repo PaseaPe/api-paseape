@@ -19,8 +19,8 @@ import com.paseape.apipaseape.infrastructure.constant.Constant;
 import com.paseape.apipaseape.infrastructure.constant.MessageCodes;
 import com.paseape.apipaseape.infrastructure.dto.request.LevantarSancionReqDto;
 import com.paseape.apipaseape.infrastructure.dto.request.RegistrarSancionReqDto;
+import com.paseape.apipaseape.infrastructure.dto.response.AdminUsuarioSancionesResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.EstadoSancionesCuentaResDto;
-import com.paseape.apipaseape.infrastructure.dto.response.PageResponseDto;
 import com.paseape.apipaseape.infrastructure.dto.response.UsuarioPenalidadResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.UsuarioSancionResDto;
 import com.paseape.apipaseape.infrastructure.exception.BadRequestException;
@@ -226,7 +226,7 @@ public class SancionService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponseDto<UsuarioSancionResDto> listarSancionesPorUsuario(
+    public AdminUsuarioSancionesResDto listarSancionesPorUsuario(
             String usuarioUuid,
             int page,
             int size
@@ -244,7 +244,19 @@ public class SancionService {
                 .map(this::toSancionResDtoLima)
                 .toList();
 
-        return PageResponseDto.<UsuarioSancionResDto>builder()
+        EstadoSancionesCuentaResDto estado = construirEstadoSancionesCuenta(objetivo, false);
+
+        return AdminUsuarioSancionesResDto.builder()
+                .usuarioUuid(estado.getUsuarioUuid())
+                .estadoCuenta(estado.getEstadoCuenta())
+                .puntosVigentes(estado.getPuntosVigentes())
+                .umbralSuspension24h(estado.getUmbralSuspension24h())
+                .umbralSuspension7d(estado.getUmbralSuspension7d())
+                .umbralSuspension30d(estado.getUmbralSuspension30d())
+                .tieneSancionActiva(estado.getTieneSancionActiva())
+                .sancionActiva(estado.getSancionActiva())
+                .penalidadesVigentes(estado.getPenalidadesVigentes())
+                .mensajeEstado(estado.getMensajeEstado())
                 .items(items)
                 .page(pageResult.getNumber())
                 .size(pageResult.getSize())
@@ -264,6 +276,10 @@ public class SancionService {
             throw new BadRequestException(MessageCodes.ResponseCodeBR98, "No se encontró el usuario autenticado.");
         }
 
+        return construirEstadoSancionesCuenta(usuario, true);
+    }
+
+    private EstadoSancionesCuentaResDto construirEstadoSancionesCuenta(Usuario usuario, boolean incluirPaseosEnCurso) {
         LocalDateTime ahoraUtc = LocalDateTime.now(ZoneOffset.UTC);
         int puntosVigentes = usuarioPenalidadRepository.sumPuntosVigentesByUsuarioId(usuario.getId(), ahoraUtc);
         List<UsuarioPenalidad> penalidades = usuarioPenalidadRepository.findVigentesByUsuarioId(usuario.getId(), ahoraUtc);
@@ -281,8 +297,9 @@ public class SancionService {
                 .map(this::toPenalidadResDtoLima)
                 .toList();
 
-        List<String> paseosEnCurso = solicitudPaseoRepository.findUuidsEnCursoByUsuarioId(
-                usuario.getId(), Constant.ID_ESTADO_SOLICITUD_EN_CURSO);
+        List<String> paseosEnCurso = incluirPaseosEnCurso
+                ? solicitudPaseoRepository.findUuidsEnCursoByUsuarioId(usuario.getId(), Constant.ID_ESTADO_SOLICITUD_EN_CURSO)
+                : List.of();
 
         return EstadoSancionesCuentaResDto.builder()
                 .usuarioUuid(usuario.getUuid())
