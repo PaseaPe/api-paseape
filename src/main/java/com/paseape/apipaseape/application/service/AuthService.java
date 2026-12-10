@@ -16,6 +16,7 @@ import com.paseape.apipaseape.infrastructure.mapper.dto.IPerfilDtoMapper;
 import com.paseape.apipaseape.infrastructure.repository.http.BrevoEmailHttpRepository;
 import com.paseape.apipaseape.infrastructure.repository.http.GoogleTokenVerifierHttpRepository;
 import com.paseape.apipaseape.infrastructure.security.JwtTokenProvider;
+import com.paseape.apipaseape.infrastructure.util.UtilMethods;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static com.paseape.apipaseape.infrastructure.constant.Constant.*;
@@ -45,6 +48,8 @@ public class AuthService {
     private final IUsuarioRepository usuarioRepository;
     private final IClienteRepository clienteRepository;
     private final IPaseadorRepository paseadorRepository;
+    private final IUsuarioSancionRepository usuarioSancionRepository;
+    private final ISolicitudPaseoRepository solicitudPaseoRepository;
 
     private final IPerfilDtoMapper perfilDtoMapper;
 
@@ -67,15 +72,7 @@ public class AuthService {
         String role = resolveRoleName(usuario.getTipoUsuario() != null ? usuario.getTipoUsuario().getId() : null);
         String token = jwtTokenProvider.generateToken(usuario.getId(), usuario.getCorreo(), role);
 
-        return AuthResDto.builder()
-                .id(usuario.getId())
-                .uuid(usuario.getUuid())
-                .email(usuario.getCorreo())
-                .fullName(construirNombreCompleto(usuario.getNombres(), usuario.getApellidos()))
-                .pictureUrl(usuario.getFotoPerfilUrl())
-                .role(role)
-                .token(token)
-                .build();
+        return construirAuthResDtoConSuspension(usuario, role, token, false);
     }
 
     @Transactional(readOnly = true)
@@ -97,16 +94,7 @@ public class AuthService {
         String role = resolveRoleName(usuario.getTipoUsuario() != null ? usuario.getTipoUsuario().getId() : null);
         String token = jwtTokenProvider.generateToken(usuario.getId(), usuario.getCorreo(), role);
 
-        return AuthResDto.builder()
-                .id(usuario.getId())
-                .uuid(usuario.getUuid())
-                .email(usuario.getCorreo())
-                .fullName(construirNombreCompleto(usuario.getNombres(), usuario.getApellidos()))
-                .pictureUrl(usuario.getFotoPerfilUrl())
-                .role(role)
-                .token(token)
-                .userTypeId(usuario.getTipoUsuario().getId())
-                .build();
+        return construirAuthResDtoConSuspension(usuario, role, token, true);
     }
 
     @Transactional(readOnly = true)
@@ -435,6 +423,8 @@ public class AuthService {
                     .estadoVerificacion(estadoVerificacion)
                     .paseosCompletados(0)
                     .calificacionPromedio(BigDecimal.ZERO)
+                    .totalCalificaciones(0)
+                    .sumaCalificaciones(0)
                     .maxMascotasPredeterminado(reqDto.getMaxMascotasPredeterminado() != null ? reqDto.getMaxMascotasPredeterminado() : 3)
                     .estado(ESTADO_LOGICO_ACTIVO)
                     .build();
@@ -443,9 +433,56 @@ public class AuthService {
         }
     }
 
+    private AuthResDto construirAuthResDtoConSuspension(
+            Usuario usuario,
+            String role,
+            String token,
+            boolean incluirUserTypeId
+    ) {
+        boolean tienePaseoEnCurso = !solicitudPaseoRepository
+                .findUuidsEnCursoByUsuarioId(usuario.getId(), ID_ESTADO_SOLICITUD_EN_CURSO)
+                .isEmpty();
+
+        boolean esSuspendido = usuario.getUsuarioEstado() != null
+                && Integer.valueOf(ID_SUSPENDIDO).equals(usuario.getUsuarioEstado().getId());
+
+        Boolean suspendido = Boolean.FALSE;
+        String motivoSuspension = null;
+        LocalDateTime fechaFinSuspension = null;
+
+        if (esSuspendido && !tienePaseoEnCurso) {
+            suspendido = Boolean.TRUE;
+            List<UsuarioSancion> activas = usuarioSancionRepository.findActivasByUsuarioId(usuario.getId());
+            if (!activas.isEmpty()) {
+                UsuarioSancion sancion = activas.get(0);
+                motivoSuspension = sancion.getMotivo();
+                fechaFinSuspension = UtilMethods.convertirUtcALima(sancion.getFechaFin());
+            }
+        }
+
+        return AuthResDto.builder()
+                .id(usuario.getId())
+                .uuid(usuario.getUuid())
+                .email(usuario.getCorreo())
+                .fullName(construirNombreCompleto(usuario.getNombres(), usuario.getApellidos()))
+                .pictureUrl(usuario.getFotoPerfilUrl())
+                .role(role)
+                .userTypeId(incluirUserTypeId && usuario.getTipoUsuario() != null ? usuario.getTipoUsuario().getId() : null)
+                .token(token)
+                .suspendido(suspendido)
+                .motivoSuspension(motivoSuspension)
+                .fechaFinSuspension(fechaFinSuspension)
+                .build();
+    }
+
     private void validarEstadoUsuario(Usuario usuario) throws BadRequestException {
         if (usuario.getUsuarioEstado() != null && usuario.getUsuarioEstado().getId().equals(ID_BLOQUEADO)) {
-            throw new BadRequestException("La cuenta de usuario se encuentra bloqueada.");
+            boolean tienePaseoEnCurso = !solicitudPaseoRepository
+                    .findUuidsEnCursoByUsuarioId(usuario.getId(), ID_ESTADO_SOLICITUD_EN_CURSO)
+                    .isEmpty();
+            if (!tienePaseoEnCurso) {
+                throw new BadRequestException("La cuenta de usuario se encuentra bloqueada.");
+            }
         }
         if (usuario.getEstado() != null && usuario.getEstado().equals(ESTADO_LOGICO_INACTIVO)) {
             throw new BadRequestException("La cuenta de usuario se encuentra inactiva.");

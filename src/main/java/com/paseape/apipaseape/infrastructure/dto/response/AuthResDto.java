@@ -1,5 +1,7 @@
 package com.paseape.apipaseape.infrastructure.dto.response;
 
+import java.time.LocalDateTime;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,4 +22,7 @@ public class AuthResDto {
     private String role;
     private Integer userTypeId;
     private String token;
+    private Boolean suspendido;
+    private String motivoSuspension;
+    private LocalDateTime fechaFinSuspension;
 }
