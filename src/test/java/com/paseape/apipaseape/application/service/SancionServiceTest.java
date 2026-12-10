@@ -22,6 +22,7 @@ import com.paseape.apipaseape.infrastructure.constant.Constant;
 import com.paseape.apipaseape.infrastructure.constant.MessageCodes;
 import com.paseape.apipaseape.infrastructure.dto.request.LevantarSancionReqDto;
 import com.paseape.apipaseape.infrastructure.dto.request.RegistrarSancionReqDto;
+import com.paseape.apipaseape.infrastructure.dto.response.AdminUsuarioSancionesResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.EstadoSancionesCuentaResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.UsuarioSancionResDto;
 import com.paseape.apipaseape.infrastructure.exception.BadRequestException;
@@ -33,6 +34,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -264,5 +267,63 @@ class SancionServiceTest {
         assertEquals(Constant.ID_ESTADO_SOLICITUD_CANCELADA, aceptada.getSolicitudPaseoEstado().getId());
         verify(solicitudPaseoRepository).save(aceptada);
         verify(notificacionRepository, times(2)).save(any(Notificacion.class));
+    }
+
+    @Test
+    @DisplayName("listarSancionesPorUsuario - Retorna historial paginado junto con estado, puntos y penalidades vigentes")
+    void testListarSancionesPorUsuario_IncluyeEstadoPuntosYPenalidadesVigentes() throws BadRequestException {
+        UsuarioSancion sancionActiva = UsuarioSancion.builder()
+                .id(10L)
+                .uuid(UUID.randomUUID().toString())
+                .usuario(paseadorUsuario)
+                .tipoSancion(Constant.TIPO_SANCION_TEMPORAL)
+                .motivo("Acumulación de puntos")
+                .fechaInicio(LocalDateTime.now(ZoneOffset.UTC).minusHours(2))
+                .fechaFin(LocalDateTime.now(ZoneOffset.UTC).plusHours(22))
+                .activa(true)
+                .creadoEl(LocalDateTime.now(ZoneOffset.UTC).minusHours(2))
+                .build();
+
+        UsuarioPenalidad penalidad = UsuarioPenalidad.builder()
+                .uuid(UUID.randomUUID().toString())
+                .tipoPenalidad(TipoPenalidad.builder()
+                        .codigo(Constant.COD_PENALIDAD_CANCELACION_TARDIA_PASEADOR)
+                        .descripcion("Cancelación tardía")
+                        .gravedad("MODERADA")
+                        .build())
+                .puntosAplicados(4)
+                .fechaExpiracionPuntos(LocalDateTime.now(ZoneOffset.UTC).plusDays(25))
+                .creadoEl(LocalDateTime.now(ZoneOffset.UTC))
+                .build();
+
+        paseadorUsuario.setUsuarioEstado(new UsuarioEstado(Constant.ID_SUSPENDIDO));
+
+        when(usuarioRepository.findByUuid(paseadorUsuario.getUuid())).thenReturn(paseadorUsuario);
+        when(usuarioSancionRepository.findByUsuarioIdPaginado(20L, PageRequest.of(0, 10)))
+                .thenReturn(new PageImpl<>(List.of(sancionActiva), PageRequest.of(0, 10), 1));
+        when(usuarioPenalidadRepository.sumPuntosVigentesByUsuarioId(eq(20L), any(LocalDateTime.class))).thenReturn(4);
+        when(usuarioPenalidadRepository.findVigentesByUsuarioId(eq(20L), any(LocalDateTime.class)))
+                .thenReturn(List.of(penalidad));
+        when(usuarioSancionRepository.findActivasByUsuarioId(20L)).thenReturn(List.of(sancionActiva));
+
+        AdminUsuarioSancionesResDto res = service.listarSancionesPorUsuario(paseadorUsuario.getUuid(), 0, 10);
+
+        assertEquals(paseadorUsuario.getUuid(), res.getUsuarioUuid());
+        assertEquals(Constant.ESTADO_SUSPENDIDO, res.getEstadoCuenta());
+        assertEquals(4, res.getPuntosVigentes());
+        assertEquals(4, res.getUmbralSuspension24h());
+        assertEquals(7, res.getUmbralSuspension7d());
+        assertEquals(10, res.getUmbralSuspension30d());
+        assertTrue(res.getTieneSancionActiva());
+        assertNotNull(res.getSancionActiva());
+        assertEquals(sancionActiva.getUuid(), res.getSancionActiva().getUuid());
+        assertEquals(1, res.getPenalidadesVigentes().size());
+        assertNotNull(res.getMensajeEstado());
+        assertEquals(1, res.getItems().size());
+        assertEquals(0, res.getPage());
+        assertEquals(10, res.getSize());
+        assertEquals(1L, res.getTotalElements());
+        assertTrue(res.getIsFirst());
+        assertTrue(res.getIsLast());
     }
 }

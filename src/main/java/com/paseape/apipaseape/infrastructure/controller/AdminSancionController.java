@@ -6,8 +6,8 @@ import com.paseape.apipaseape.infrastructure.constant.MessageCodes;
 import com.paseape.apipaseape.infrastructure.constant.StatusCodes;
 import com.paseape.apipaseape.infrastructure.dto.request.LevantarSancionReqDto;
 import com.paseape.apipaseape.infrastructure.dto.request.RegistrarSancionReqDto;
+import com.paseape.apipaseape.infrastructure.dto.response.AdminUsuarioSancionesResDto;
 import com.paseape.apipaseape.infrastructure.dto.response.HeaderDto;
-import com.paseape.apipaseape.infrastructure.dto.response.PageResponseDto;
 import com.paseape.apipaseape.infrastructure.dto.response.ResponseDto;
 import com.paseape.apipaseape.infrastructure.dto.response.UsuarioSancionResDto;
 import com.paseape.apipaseape.infrastructure.exception.BadRequestException;
@@ -166,16 +166,16 @@ public class AdminSancionController {
         }
     }
 
-    @Operation(summary = "Listar historial paginado de sanciones de un usuario (HU40)")
+    @Operation(summary = "Listar historial paginado de sanciones, puntos y penalidades vigentes de un usuario (HU40)")
     @GetMapping("usuarios/{uuid}/sanciones")
-    public ResponseEntity<ResponseDto<PageResponseDto<UsuarioSancionResDto>>> listarSancionesPorUsuario(
+    public ResponseEntity<ResponseDto<AdminUsuarioSancionesResDto>> listarSancionesPorUsuario(
             Principal principal,
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @PathVariable String uuid,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        var response = new ResponseDto<PageResponseDto<UsuarioSancionResDto>>();
+        var response = new ResponseDto<AdminUsuarioSancionesResDto>();
         Date startDatetime = Calendar.getInstance().getTime();
         try {
             String adminEmail = principal != null ? principal.getName() : null;
@@ -196,7 +196,7 @@ public class AdminSancionController {
                 return ResponseEntity.status(response.getStatusCode()).body(response);
             }
 
-            PageResponseDto<UsuarioSancionResDto> data = sancionService.listarSancionesPorUsuario(uuid, page, size);
+            AdminUsuarioSancionesResDto data = sancionService.listarSancionesPorUsuario(uuid, page, size);
 
             Date endDatetime = Calendar.getInstance().getTime();
             HeaderDto headerDto = requestService.getResponseHeader(startDatetime, endDatetime);
