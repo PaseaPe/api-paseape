@@ -48,7 +48,9 @@ public class DigitalDocumentRepository implements IDigitalDocumentRepository {
 
     @Override
     public DigitalDocument findByFolderIdAndDigitalDocumentTypeId(Long folderId, Integer digitalDocumentTypeId) {
-        DigitalDocumentEntity entity = jpaRepository.findByFolderDigitalDocumentIdAndDigitalDocumentTypeId(folderId, digitalDocumentTypeId);
-        return mapper.toDomain(entity);
+        if (folderId == null || digitalDocumentTypeId == null) return null;
+        DigitalDocumentEntity entity = jpaRepository
+                .findFirstByFolderDigitalDocumentIdAndDigitalDocumentTypeIdOrderByIdDesc(folderId, digitalDocumentTypeId);
+        return entity != null ? mapper.toDomain(entity) : null;
     }
 }
