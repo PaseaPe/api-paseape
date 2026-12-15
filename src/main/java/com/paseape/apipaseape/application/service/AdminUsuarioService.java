@@ -120,10 +120,16 @@ public class AdminUsuarioService {
     @Transactional(rollbackFor = Exception.class)
     public PaseadorAdminResDto actualizarVerificacion(String uuid, ActualizarVerificacionPaseadorReqDto reqDto) throws BadRequestException {
         Paseador paseador = paseadorRepository.findByUuid(uuid);
-        DigitalDocument antecedente = digitalDocumentRepository.findByFolderIdAndDigitalDocumentTypeId(paseador.getUsuario().getFolderDigitalDocument().getId(), ID_DOC_ANTECEDENTE_POLICIAL);
         if (paseador == null) {
             throw new BadRequestException("El paseador especificado no existe.");
         }
+
+        FolderDigitalDocument folder = paseador.getUsuario() != null
+                ? paseador.getUsuario().getFolderDigitalDocument()
+                : null;
+        DigitalDocument antecedente = folder != null
+                ? digitalDocumentRepository.findByFolderIdAndDigitalDocumentTypeId(folder.getId(), ID_DOC_ANTECEDENTE_POLICIAL)
+                : null;
 
         Integer nuevoEstado = reqDto.getEstadoVerificacionId();
         if (nuevoEstado == null) {
